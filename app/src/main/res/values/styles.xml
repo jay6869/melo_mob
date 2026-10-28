@@ -1,0 +1,26 @@
+<resources>
+    <style name="Theme.Melo.Base" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">#F3F2EA</item>
+        <item name="android:navigationBarColor">#F3F2EA</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:colorAccent">#3F5E52</item>
+        <item name="android:windowBackground">#F3F2EA</item>
+    </style>
+    <style name="Theme.Melo" parent="Theme.Melo.Base" />
+    <style name="Theme.Melo.Dark" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">#171D19</item>
+        <item name="android:navigationBarColor">#171D19</item>
+        <item name="android:colorAccent">#B9CFBA</item>
+        <item name="android:windowBackground">#171D19</item>
+    </style>
+    <style name="Theme.Melo.Amoled" parent="Theme.Melo.Dark">
+        <item name="android:statusBarColor">#000000</item>
+        <item name="android:navigationBarColor">#000000</item>
+        <item name="android:windowBackground">#000000</item>
+    </style>
+</resources>
+

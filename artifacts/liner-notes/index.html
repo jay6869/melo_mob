@@ -1,0 +1,112 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Melo · Liner Notes review</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f3f2ea;color:#1c2a23;font:16px/1.6 system-ui,sans-serif}main{max-width:1440px;margin:auto;padding:40px 24px}h1{font:400 64px/1 Georgia,serif;margin:0 0 24px}h2{font:400 36px/1.2 Georgia,serif;margin:56px 0 16px}p{max-width:900px}nav{display:flex;gap:16px;flex-wrap:wrap}a{color:inherit}.grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px;align-items:start}figure{margin:0;min-width:0}img{display:block;max-width:100%;height:auto;border:1px solid #cdd3c6;border-radius:8px}figcaption{font:12px/1.5 ui-monospace,monospace;margin-top:8px}.missing{padding:32px 16px;border:1px dashed #5c665d}.wide{grid-template-columns:repeat(3,minmax(0,1fr))}.note{padding:16px 20px;background:#ebdfac;border-radius:12px}@media(max-width:850px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wide{grid-template-columns:1fr}}@media(prefers-color-scheme:dark){body{background:#171c19;color:#eef0e6}.note{background:#41422b}} </style><main>
+<h1>Melo / Liner Notes</h1><p>Actual Android host renders and Windows application captures, collected on 29 October 2026. Click any image for its original size. Rendering fixtures are test content; the installed app has no demonstration songs or invented listening data.</p>
+<p class="note">Screenshots verify layout. They do not certify a phone’s audio, TalkBack, predictive-back edge gesture, 60fps, GPU blur cost, cold start or ten-second first play. No Android device was connected. Older captures use different test data; compare the layout and controls rather than assuming matching catalogue results.</p>
+<nav><a href="#components">Tokens</a><a href="#player">Player / navigation</a><a href="#screens">Screens</a><a href="#states">States / accessibility</a><a href="#windows">Windows</a></nav>
+<h2 id="components">01 / Tokens and components</h2><p>One JSON generates Kotlin, CSS and desktop values. The specimen shows the enlarged type scale, pastel roles, controls, rows and covers. Contrast checks cover neutral themes and 540 sampled artwork ramps. There was no component-sheet baseline.</p><div class="grid">
+<figure><a href="after/liner-components-light.png"><img loading="lazy" src="after/liner-components-light.png" alt="Component sheet / light"></a><figcaption>Component sheet / light</figcaption></figure>
+<figure><a href="after/liner-components-dark.png"><img loading="lazy" src="after/liner-components-dark.png" alt="Component sheet / dark"></a><figcaption>Component sheet / dark</figcaption></figure>
+<figure><a href="after/liner-components-amoled.png"><img loading="lazy" src="after/liner-components-amoled.png" alt="Component sheet / amoled"></a><figcaption>Component sheet / amoled</figcaption></figure>
+</div><h2 id="player">02 / Player and navigation</h2><p>The capsule and sleeve share layout bounds in a seekable scene. Native pointer tests cover opening, reversing during expansion and downward dismissal. Lyrics is a mode of the same surface. Queue tests cover vertical reorder, horizontal removal, Undo and accessible moves. Historical full-player baselines exist for Light and Dark only.</p><div class="grid">
+<figure><a href="before/tmp-player.png"><img loading="lazy" src="before/tmp-player.png" alt="Before player / light"></a><figcaption>Before player / light</figcaption></figure>
+<figure><a href="after/liner-player-light.png"><img loading="lazy" src="after/liner-player-light.png" alt="After player / light"></a><figcaption>After player / light</figcaption></figure>
+<figure><a href="before/tmp-player-dark.png"><img loading="lazy" src="before/tmp-player-dark.png" alt="Before player / dark"></a><figcaption>Before player / dark</figcaption></figure>
+<figure><a href="after/liner-player-dark.png"><img loading="lazy" src="after/liner-player-dark.png" alt="After player / dark"></a><figcaption>After player / dark</figcaption></figure>
+<figure><div class="missing">Not captured in the baseline</div><figcaption>Before player / amoled</figcaption></figure>
+<figure><a href="after/liner-player-amoled.png"><img loading="lazy" src="after/liner-player-amoled.png" alt="After player / amoled"></a><figcaption>After player / amoled</figcaption></figure>
+</div><h2 id="screens">03 / Screens</h2><p>Listen loses its duplicate field and introduces one-tap starting points. Search gains grouped available results and browse covers. Library exposes downloads and insights, sort/view controls and full collection pages. Artist and insights get their own typographic hierarchy; sound and sheets use the same controls.</p>
+<h3>Listen</h3><div class="grid">
+<figure><a href="before/melo-listen-light.png"><img loading="lazy" src="before/melo-listen-light.png" alt="Before listen / light"></a><figcaption>Before listen / light</figcaption></figure>
+<figure><a href="after/melo-listen-light.png"><img loading="lazy" src="after/melo-listen-light.png" alt="After listen / light"></a><figcaption>After listen / light</figcaption></figure>
+<figure><a href="before/melo-listen-dark.png"><img loading="lazy" src="before/melo-listen-dark.png" alt="Before listen / dark"></a><figcaption>Before listen / dark</figcaption></figure>
+<figure><a href="after/melo-listen-dark.png"><img loading="lazy" src="after/melo-listen-dark.png" alt="After listen / dark"></a><figcaption>After listen / dark</figcaption></figure>
+<figure><a href="before/melo-listen-amoled.png"><img loading="lazy" src="before/melo-listen-amoled.png" alt="Before listen / amoled"></a><figcaption>Before listen / amoled</figcaption></figure>
+<figure><a href="after/melo-listen-amoled.png"><img loading="lazy" src="after/melo-listen-amoled.png" alt="After listen / amoled"></a><figcaption>After listen / amoled</figcaption></figure>
+</div>
+<h3>Search</h3><div class="grid">
+<figure><a href="before/melo-search-light.png"><img loading="lazy" src="before/melo-search-light.png" alt="Before search / light"></a><figcaption>Before search / light</figcaption></figure>
+<figure><a href="after/melo-search-light.png"><img loading="lazy" src="after/melo-search-light.png" alt="After search / light"></a><figcaption>After search / light</figcaption></figure>
+<figure><a href="before/melo-search-dark.png"><img loading="lazy" src="before/melo-search-dark.png" alt="Before search / dark"></a><figcaption>Before search / dark</figcaption></figure>
+<figure><a href="after/melo-search-dark.png"><img loading="lazy" src="after/melo-search-dark.png" alt="After search / dark"></a><figcaption>After search / dark</figcaption></figure>
+<figure><a href="before/melo-search-amoled.png"><img loading="lazy" src="before/melo-search-amoled.png" alt="Before search / amoled"></a><figcaption>Before search / amoled</figcaption></figure>
+<figure><a href="after/melo-search-amoled.png"><img loading="lazy" src="after/melo-search-amoled.png" alt="After search / amoled"></a><figcaption>After search / amoled</figcaption></figure>
+</div>
+<h3>Library</h3><div class="grid">
+<figure><a href="before/melo-library-light.png"><img loading="lazy" src="before/melo-library-light.png" alt="Before library / light"></a><figcaption>Before library / light</figcaption></figure>
+<figure><a href="after/melo-library-light.png"><img loading="lazy" src="after/melo-library-light.png" alt="After library / light"></a><figcaption>After library / light</figcaption></figure>
+<figure><a href="before/melo-library-dark.png"><img loading="lazy" src="before/melo-library-dark.png" alt="Before library / dark"></a><figcaption>Before library / dark</figcaption></figure>
+<figure><a href="after/melo-library-dark.png"><img loading="lazy" src="after/melo-library-dark.png" alt="After library / dark"></a><figcaption>After library / dark</figcaption></figure>
+<figure><a href="before/melo-library-amoled.png"><img loading="lazy" src="before/melo-library-amoled.png" alt="Before library / amoled"></a><figcaption>Before library / amoled</figcaption></figure>
+<figure><a href="after/melo-library-amoled.png"><img loading="lazy" src="after/melo-library-amoled.png" alt="After library / amoled"></a><figcaption>After library / amoled</figcaption></figure>
+</div>
+<h3>Artist</h3><div class="grid">
+<figure><a href="before/melo-artist-light.png"><img loading="lazy" src="before/melo-artist-light.png" alt="Before artist / light"></a><figcaption>Before artist / light</figcaption></figure>
+<figure><a href="after/liner-artist-state-light.png"><img loading="lazy" src="after/liner-artist-state-light.png" alt="After artist / light"></a><figcaption>After artist / light</figcaption></figure>
+<figure><a href="before/melo-artist-dark.png"><img loading="lazy" src="before/melo-artist-dark.png" alt="Before artist / dark"></a><figcaption>Before artist / dark</figcaption></figure>
+<figure><a href="after/liner-artist-state-dark.png"><img loading="lazy" src="after/liner-artist-state-dark.png" alt="After artist / dark"></a><figcaption>After artist / dark</figcaption></figure>
+<figure><a href="before/melo-artist-amoled.png"><img loading="lazy" src="before/melo-artist-amoled.png" alt="Before artist / amoled"></a><figcaption>Before artist / amoled</figcaption></figure>
+<figure><a href="after/liner-artist-state-amoled.png"><img loading="lazy" src="after/liner-artist-state-amoled.png" alt="After artist / amoled"></a><figcaption>After artist / amoled</figcaption></figure>
+</div>
+<h3>Insights</h3><div class="grid">
+<figure><a href="before/melo-insights-light.png"><img loading="lazy" src="before/melo-insights-light.png" alt="Before insights / light"></a><figcaption>Before insights / light</figcaption></figure>
+<figure><a href="after/melo-insights-light.png"><img loading="lazy" src="after/melo-insights-light.png" alt="After insights / light"></a><figcaption>After insights / light</figcaption></figure>
+<figure><a href="before/melo-insights-dark.png"><img loading="lazy" src="before/melo-insights-dark.png" alt="Before insights / dark"></a><figcaption>Before insights / dark</figcaption></figure>
+<figure><a href="after/melo-insights-dark.png"><img loading="lazy" src="after/melo-insights-dark.png" alt="After insights / dark"></a><figcaption>After insights / dark</figcaption></figure>
+<figure><a href="before/melo-insights-amoled.png"><img loading="lazy" src="before/melo-insights-amoled.png" alt="Before insights / amoled"></a><figcaption>Before insights / amoled</figcaption></figure>
+<figure><a href="after/melo-insights-amoled.png"><img loading="lazy" src="after/melo-insights-amoled.png" alt="After insights / amoled"></a><figcaption>After insights / amoled</figcaption></figure>
+</div>
+<h3>Downloads</h3><div class="grid">
+<figure><a href="before/melo-downloads-light.png"><img loading="lazy" src="before/melo-downloads-light.png" alt="Before downloads / light"></a><figcaption>Before downloads / light</figcaption></figure>
+<figure><a href="after/melo-downloads-light.png"><img loading="lazy" src="after/melo-downloads-light.png" alt="After downloads / light"></a><figcaption>After downloads / light</figcaption></figure>
+<figure><a href="before/melo-downloads-dark.png"><img loading="lazy" src="before/melo-downloads-dark.png" alt="Before downloads / dark"></a><figcaption>Before downloads / dark</figcaption></figure>
+<figure><a href="after/melo-downloads-dark.png"><img loading="lazy" src="after/melo-downloads-dark.png" alt="After downloads / dark"></a><figcaption>After downloads / dark</figcaption></figure>
+<figure><a href="before/melo-downloads-amoled.png"><img loading="lazy" src="before/melo-downloads-amoled.png" alt="Before downloads / amoled"></a><figcaption>Before downloads / amoled</figcaption></figure>
+<figure><a href="after/melo-downloads-amoled.png"><img loading="lazy" src="after/melo-downloads-amoled.png" alt="After downloads / amoled"></a><figcaption>After downloads / amoled</figcaption></figure>
+</div>
+<h3>Lyrics</h3><div class="grid">
+<figure><a href="before/melo-lyrics-light.png"><img loading="lazy" src="before/melo-lyrics-light.png" alt="Before lyrics / light"></a><figcaption>Before lyrics / light</figcaption></figure>
+<figure><a href="after/melo-lyrics-light.png"><img loading="lazy" src="after/melo-lyrics-light.png" alt="After lyrics / light"></a><figcaption>After lyrics / light</figcaption></figure>
+<figure><a href="before/melo-lyrics-dark.png"><img loading="lazy" src="before/melo-lyrics-dark.png" alt="Before lyrics / dark"></a><figcaption>Before lyrics / dark</figcaption></figure>
+<figure><a href="after/melo-lyrics-dark.png"><img loading="lazy" src="after/melo-lyrics-dark.png" alt="After lyrics / dark"></a><figcaption>After lyrics / dark</figcaption></figure>
+<figure><a href="before/melo-lyrics-amoled.png"><img loading="lazy" src="before/melo-lyrics-amoled.png" alt="Before lyrics / amoled"></a><figcaption>Before lyrics / amoled</figcaption></figure>
+<figure><a href="after/melo-lyrics-amoled.png"><img loading="lazy" src="after/melo-lyrics-amoled.png" alt="After lyrics / amoled"></a><figcaption>After lyrics / amoled</figcaption></figure>
+</div>
+<h3>Settings</h3><div class="grid">
+<figure><a href="before/melo-settings-light.png"><img loading="lazy" src="before/melo-settings-light.png" alt="Before settings / light"></a><figcaption>Before settings / light</figcaption></figure>
+<figure><a href="after/melo-settings-light.png"><img loading="lazy" src="after/melo-settings-light.png" alt="After settings / light"></a><figcaption>After settings / light</figcaption></figure>
+<figure><a href="before/melo-settings-dark.png"><img loading="lazy" src="before/melo-settings-dark.png" alt="Before settings / dark"></a><figcaption>Before settings / dark</figcaption></figure>
+<figure><a href="after/melo-settings-dark.png"><img loading="lazy" src="after/melo-settings-dark.png" alt="After settings / dark"></a><figcaption>After settings / dark</figcaption></figure>
+<figure><a href="before/melo-settings-amoled.png"><img loading="lazy" src="before/melo-settings-amoled.png" alt="Before settings / amoled"></a><figcaption>Before settings / amoled</figcaption></figure>
+<figure><a href="after/melo-settings-amoled.png"><img loading="lazy" src="after/melo-settings-amoled.png" alt="After settings / amoled"></a><figcaption>After settings / amoled</figcaption></figure>
+</div>
+<h2 id="states">04 / States, large type and reduced motion</h2><p>Static layout-matched skeletons, saved-content notes, a persistent offline banner and actionable errors replace unexplained blanks. These captures use 200% font size with reduced motion; lyrics and queue remain scrollable and their actions remain reachable.</p><div class="grid">
+<figure><a href="after/liner-listen-font-200-reduced.png"><img loading="lazy" src="after/liner-listen-font-200-reduced.png" alt="Listen / 200% / reduced motion"></a><figcaption>Listen / 200% / reduced motion</figcaption></figure>
+<figure><a href="after/liner-search-font-200-reduced.png"><img loading="lazy" src="after/liner-search-font-200-reduced.png" alt="Search / 200% / reduced motion"></a><figcaption>Search / 200% / reduced motion</figcaption></figure>
+<figure><a href="after/liner-library-font-200-reduced.png"><img loading="lazy" src="after/liner-library-font-200-reduced.png" alt="Library / 200% / reduced motion"></a><figcaption>Library / 200% / reduced motion</figcaption></figure>
+<figure><a href="after/liner-queue-font-200-reduced.png"><img loading="lazy" src="after/liner-queue-font-200-reduced.png" alt="Queue / 200% / reduced motion"></a><figcaption>Queue / 200% / reduced motion</figcaption></figure>
+<figure><a href="after/liner-lyrics-font-200-reduced.png"><img loading="lazy" src="after/liner-lyrics-font-200-reduced.png" alt="Lyrics / 200% / reduced motion"></a><figcaption>Lyrics / 200% / reduced motion</figcaption></figure>
+<figure><a href="after/liner-sound-font-200-reduced.png"><img loading="lazy" src="after/liner-sound-font-200-reduced.png" alt="Sound / 200% / reduced motion"></a><figcaption>Sound / 200% / reduced motion</figcaption></figure>
+<figure><a href="after/liner-artist-font-200-reduced.png"><img loading="lazy" src="after/liner-artist-font-200-reduced.png" alt="Artist / 200% / reduced motion"></a><figcaption>Artist / 200% / reduced motion</figcaption></figure>
+</div><div class="grid">
+<figure><a href="after/liner-first-run-error.png"><img loading="lazy" src="after/liner-first-run-error.png" alt="first-run-error"></a><figcaption>first-run-error</figcaption></figure>
+<figure><a href="after/liner-search-loading.png"><img loading="lazy" src="after/liner-search-loading.png" alt="search-loading"></a><figcaption>search-loading</figcaption></figure>
+<figure><a href="after/liner-search-error.png"><img loading="lazy" src="after/liner-search-error.png" alt="search-error"></a><figcaption>search-error</figcaption></figure>
+</div><h3>Tablet / two panes</h3><div class="wide grid">
+<figure><a href="after/liner-tablet-light.png"><img loading="lazy" src="after/liner-tablet-light.png" alt="960dp tablet / light"></a><figcaption>960dp tablet / light</figcaption></figure>
+<figure><a href="after/liner-tablet-dark.png"><img loading="lazy" src="after/liner-tablet-dark.png" alt="960dp tablet / dark"></a><figcaption>960dp tablet / dark</figcaption></figure>
+<figure><a href="after/liner-tablet-amoled.png"><img loading="lazy" src="after/liner-tablet-amoled.png" alt="960dp tablet / amoled"></a><figcaption>960dp tablet / amoled</figcaption></figure>
+</div><h2 id="windows">05 / Windows parity</h2><p>The same generated palette and type scale frame a sidebar, editorial centre, Sleeve / Queue / Lyrics panel and capsule footer. Focus rings, existing shortcuts, right-click actions and transfer controls remain. The packaged application is tested separately from these development captures.</p><div class="grid wide">
+<figure><a href="windows-after/liner-windows-listen-light.png"><img loading="lazy" src="windows-after/liner-windows-listen-light.png" alt="Windows Listen / light"></a><figcaption>Windows Listen / light</figcaption></figure>
+<figure><a href="windows-after/liner-windows-listen-dark.png"><img loading="lazy" src="windows-after/liner-windows-listen-dark.png" alt="Windows Listen / dark"></a><figcaption>Windows Listen / dark</figcaption></figure>
+<figure><a href="windows-after/liner-windows-listen-amoled.png"><img loading="lazy" src="windows-after/liner-windows-listen-amoled.png" alt="Windows Listen / amoled"></a><figcaption>Windows Listen / amoled</figcaption></figure>
+</div><h3>Settings / shared themes</h3><div class="grid wide">
+<figure><a href="windows-before/melo-windows-settings-light.png"><img loading="lazy" src="windows-before/melo-windows-settings-light.png" alt="Before Windows settings / light"></a><figcaption>Before Windows settings / light</figcaption></figure>
+<figure><a href="windows-after/melo-windows-settings-light.png"><img loading="lazy" src="windows-after/melo-windows-settings-light.png" alt="After Windows settings / light"></a><figcaption>After Windows settings / light</figcaption></figure>
+<figure><a href="windows-before/melo-windows-settings-dark.png"><img loading="lazy" src="windows-before/melo-windows-settings-dark.png" alt="Before Windows settings / dark"></a><figcaption>Before Windows settings / dark</figcaption></figure>
+<figure><a href="windows-after/melo-windows-settings-dark.png"><img loading="lazy" src="windows-after/melo-windows-settings-dark.png" alt="After Windows settings / dark"></a><figcaption>After Windows settings / dark</figcaption></figure>
+<figure><a href="windows-before/melo-windows-settings-amoled.png"><img loading="lazy" src="windows-before/melo-windows-settings-amoled.png" alt="Before Windows settings / amoled"></a><figcaption>Before Windows settings / amoled</figcaption></figure>
+<figure><a href="windows-after/melo-windows-settings-amoled.png"><img loading="lazy" src="windows-after/melo-windows-settings-amoled.png" alt="After Windows settings / amoled"></a><figcaption>After Windows settings / amoled</figcaption></figure>
+</div><div class="wide grid">
+<figure><a href="windows-after/liner-windows-sleeve-amoled.png"><img loading="lazy" src="windows-after/liner-windows-sleeve-amoled.png" alt="Windows / sleeve-amoled"></a><figcaption>Windows / sleeve-amoled</figcaption></figure>
+<figure><a href="windows-after/liner-windows-lyrics-amoled.png"><img loading="lazy" src="windows-after/liner-windows-lyrics-amoled.png" alt="Windows / lyrics-amoled"></a><figcaption>Windows / lyrics-amoled</figcaption></figure>
+</div><p>See VALIDATION.md for the exact test counts and device limitations, and design/AUDIT.md for the initial findings. Android retains system-managed download waiting, cancel and retry. Manual pause/resume remains available on Windows; adding it to Android would change the transfer engine.</p></main></html>

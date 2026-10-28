@@ -1,0 +1,81 @@
+{
+  "name": "melo-desktop",
+  "productName": "Melo",
+  "version": "0.8.0",
+  "private": true,
+  "description": "Melo for Windows — a personal music library and player",
+  "author": "Melo contributors",
+  "license": "GPL-3.0-or-later",
+  "main": "src/main.cjs",
+  "scripts": {
+    "tokens": "node ../design/generate-tokens.cjs",
+    "prebuild": "node ../design/generate-tokens.cjs --check",
+    "build": "vite build",
+    "start": "electron .",
+    "test": "node --test test/*.test.cjs",
+    "test:ui": "node test/electron-smoke.cjs",
+    "package": "npm run build && electron-builder --win nsis zip --x64"
+  },
+  "dependencies": {
+    "music-metadata": "12.3.2"
+  },
+  "devDependencies": {
+    "@phosphor-icons/react": "2.1.10",
+    "electron": "45.0.0",
+    "electron-builder": "26.18.0",
+    "playwright": "^1.56.0",
+    "prettier": "^3.9.10",
+    "rcedit": "^5.0.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "vite": "8.3.5"
+  },
+  "build": {
+    "afterPack": "resources/after-pack.cjs",
+    "appId": "app.melo.desktop",
+    "asar": true,
+    "compression": "normal",
+    "directories": {
+      "output": "../artifacts/windows"
+    },
+    "files": [
+      "src/**/*.cjs",
+      "dist/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "resources/engine",
+        "to": "engine"
+      },
+      {
+        "from": "resources/java",
+        "to": "java"
+      },
+      {
+        "from": "resources/icon.png",
+        "to": "icon.png"
+      },
+      {
+        "from": "resources/licenses",
+        "to": "licenses"
+      }
+    ],
+    "win": {
+      "icon": "resources/icon.ico",
+      "target": [
+        "nsis",
+        "zip"
+      ],
+      "signAndEditExecutable": false,
+      "artifactName": "Melo-${version}-Windows-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "perMachine": false
+    },
+    "publish": null
+  }
+}

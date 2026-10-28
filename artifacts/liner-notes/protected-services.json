@@ -1,0 +1,7 @@
+{
+  "checked": 29,
+  "changed": [
+    "app/src/main/java/app/melo/data/LibraryStore.kt"
+  ],
+  "reason": "Recent-search deletion required by the removable search chip; no schema or service algorithm changes."
+}
