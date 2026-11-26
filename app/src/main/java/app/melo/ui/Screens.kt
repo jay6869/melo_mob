@@ -238,6 +238,8 @@ internal fun LibraryShelf(library: LibraryState, onOpen: (section: Int, playlist
 }
 
 internal fun songCount(count: Int) = if (count == 1) "1 song" else "$count songs"
+/** "1 playlist", "3 playlists": counts read as written English rather than "1 playlists". */
+internal fun counted(count: Int, one: String, many: String = "${one}s") = "$count ${if (count == 1) one else many}"
 
 @Composable
 internal fun ShelfCard(title: String, subtitle: String, tracks: List<Track>, onOpen: () -> Unit, onPlay: (Track, List<Track>) -> Unit, cover: @Composable () -> Unit) {

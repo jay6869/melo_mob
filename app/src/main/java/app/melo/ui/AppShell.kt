@@ -281,7 +281,7 @@ private fun CollectionPage(state: CollectionState, cover: Track?, liked: Set<Str
             if (state.mix != null) LinerCover(state.title, "Made for you", MeloColors.mix(state.mix), Modifier.fillMaxWidth().height(MeloSpace.grid(50)).linerShared("mix:${state.mix}"))
             else if (state.playlistId != null) LinerCover(state.title, "Your playlist", MeloColors.sage, Modifier.fillMaxWidth().height(MeloSpace.grid(50)).linerShared("playlist:${state.playlistId}"))
             else cover?.let { Artwork(it, Modifier.fillMaxWidth(.72f).aspectRatio(1f)) }
-            LinerNote("${state.source} / ${state.tracks.size} tracks", Modifier.padding(top = MeloSpace.grid(5)))
+            LinerNote("${state.source} / ${counted(state.tracks.size, "track")}", Modifier.padding(top = MeloSpace.grid(5)))
             HeroTitle(state.title)
             Row(Modifier.padding(vertical = MeloSpace.grid(4)), horizontalArrangement = Arrangement.spacedBy(MeloSpace.grid(3))) {
                 val playable = state.tracks.filter(available::ready)

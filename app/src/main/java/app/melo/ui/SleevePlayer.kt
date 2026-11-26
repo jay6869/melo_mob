@@ -212,16 +212,17 @@ internal fun SleevePanel(state: PlaybackState, context: String, liked: Boolean, 
                         "Repeat: ${when (state.repeat) { Player.REPEAT_MODE_ALL -> "all"; Player.REPEAT_MODE_ONE -> "one"; else -> "off" }}", tint = if (state.repeat != Player.REPEAT_MODE_OFF) strong else MeloColors.muted) }
                 }
                 state.error?.let { ErrorCard(it, onToggle) }
+                val songActions = LocalSongActions.current
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     LabeledAction(Icons.Rounded.Lyrics, "Lyrics", onLyrics, Modifier.weight(1f))
                     LabeledAction(Icons.Rounded.Equalizer, "Sound", onAudio, Modifier.weight(1f), eqActive)
                     LabeledAction(Icons.Rounded.Bedtime, if (state.sleepUntil != null) "Timer on" else "Timer", onSleep, Modifier.weight(1f), state.sleepUntil != null)
+                    // Songs like this one, one tap from the player rather than buried under Up next.
+                    songActions?.let { actions -> LabeledAction(Icons.Rounded.Radio, "Radio", { actions.radio(track) },
+                        Modifier.weight(1f).semantics { contentDescription = "Song radio" }) }
                     LabeledAction(Icons.AutoMirrored.Rounded.QueueMusic, "Queue", onQueue, Modifier.weight(1f))
                 }
                 SectionTitle("Up next", action = "Queue", onAction = onQueue)
-                LocalSongActions.current?.let { actions ->
-                    TextButton(onClick = { actions.radio(track) }) { Icon(Icons.Rounded.Radio, null); Spacer(Modifier.width(MeloSpace.grid(2))); Text("Song radio") }
-                }
                 SessionChips(state.sessionMode, onMode)
                 state.queue.getOrNull(state.index + 1)?.let { next ->
                     Row(Modifier.fillMaxWidth().padding(vertical = MeloSpace.grid(4)).clickable(onClick = onQueue), verticalAlignment = Alignment.CenterVertically) {
@@ -277,8 +278,18 @@ private fun SleeveScrubber(model: MeloViewModel, state: PlaybackState, color: Co
         if (dragging != null) LinerNote(formatTime(dragging!!.toLong() / 1000), Modifier.align(Alignment.CenterHorizontally))
         RefinedSlider(dragging ?: progress.position.toFloat().coerceIn(0f, duration.toFloat().coerceAtLeast(1f)), { dragging = it },
             0f..duration.toFloat().coerceAtLeast(1f), 0, duration > 0, "Song position", { dragging?.let { model.seek(it.toLong()) }; dragging = null }, Modifier.fillMaxWidth(), color = color)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            LinerNote(formatTime((dragging?.toLong() ?: progress.position) / 1000)); LinerNote(formatTime(duration / 1000))
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val prefs = remember { context.getSharedPreferences("melo_ui", android.content.Context.MODE_PRIVATE) }
+        var remaining by remember { mutableStateOf(prefs.getBoolean("remainingTime", false)) }
+        val position = dragging?.toLong() ?: progress.position
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            LinerNote(formatTime(position / 1000))
+            // Tap the length to count down instead; the choice sticks for every song.
+            Box(Modifier.clip(RoundedCornerShape(MeloSpace.grid(2))).clickable(onClickLabel = if (remaining) "Show song length" else "Show time remaining", role = Role.Button) {
+                remaining = !remaining; prefs.edit().putBoolean("remainingTime", remaining).apply()
+            }.padding(horizontal = MeloSpace.grid(1), vertical = MeloSpace.grid(1))) {
+                LinerNote(if (remaining && duration > 0) "−" + formatTime(((duration - position).coerceAtLeast(0) + 999) / 1000) else formatTime(duration / 1000))
+            }
         }
     }
 }

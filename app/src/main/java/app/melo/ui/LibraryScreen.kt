@@ -45,9 +45,10 @@ internal fun LibraryScreen(library: LibraryState, liked: Set<String>, current: S
                     IconButton(onClick = onCreate) { Icon(Icons.Rounded.Add, "Create playlist") }
                     IconButton(onClick = onSettings) { Icon(Icons.Rounded.Settings, "Settings") }
                 }
-                LinerNote("$savedCount songs / ${library.playlists.size} playlists / $offline offline", Modifier.padding(vertical = MeloSpace.grid(3)))
+                LinerNote("${songCount(savedCount)} / ${counted(library.playlists.size, "playlist")} / $offline offline", Modifier.padding(vertical = MeloSpace.grid(3)))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.foundation.lazy.LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(MeloSpace.grid(2))) {
+                    val sectionRow = androidx.compose.foundation.lazy.rememberLazyListState()
+                    androidx.compose.foundation.lazy.LazyRow(Modifier.weight(1f).fadingEdges(sectionRow), sectionRow, horizontalArrangement = Arrangement.spacedBy(MeloSpace.grid(2))) {
                         items(5) { index ->
                             val labels = listOf("Liked", "Playlists", "Downloaded", "On device", "Recent")
                             val active = when (index) { 0 -> section == 0; 1 -> section == 1; 3 -> section == 2; 4 -> section == 3; else -> false }
@@ -65,9 +66,9 @@ internal fun LibraryScreen(library: LibraryState, liked: Set<String>, current: S
                     }
                     Icon(Icons.Rounded.NorthEast, "Open insights")
                 }
-                if (section == 0 && tracks.isNotEmpty()) LinerCover("Loved,\nkept close.", "${tracks.size} favourites", MeloColors.rose, Modifier.fillMaxWidth().height(MeloSpace.grid(35)))
+                if (section == 0 && tracks.isNotEmpty()) LinerCover("Loved,\nkept close.", counted(tracks.size, "favourite"), MeloColors.rose, Modifier.fillMaxWidth().height(MeloSpace.grid(35)))
                 if (tracks.isNotEmpty() && section != 1) Row(Modifier.fillMaxWidth().padding(vertical = MeloSpace.grid(2)), verticalAlignment = Alignment.CenterVertically) {
-                    LinerNote("${tracks.size} songs / ${sort.lowercase()}", Modifier.weight(1f))
+                    LinerNote("${songCount(tracks.size)} / ${sort.lowercase()}", Modifier.weight(1f))
                     InkButton("Play", Icons.Rounded.PlayArrow, { onPlay(tracks.first(), tracks) })
                 }
             }
@@ -80,7 +81,7 @@ internal fun LibraryScreen(library: LibraryState, liked: Set<String>, current: S
                 Column(Modifier.clip(RoundedCornerShape(MeloSpace.artRadius)).clickable { onSelect(playlist.id) }) {
                     Box(Modifier.fillMaxWidth().aspectRatio(1f).linerShared("playlist:${playlist.id}")) { Mosaic(playlist) }
                     Text(playlist.name, Modifier.padding(top = MeloSpace.grid(2)), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    LinerNote("${playlist.tracks.size} songs")
+                    LinerNote(songCount(playlist.tracks.size))
                 }
             }
         } else {

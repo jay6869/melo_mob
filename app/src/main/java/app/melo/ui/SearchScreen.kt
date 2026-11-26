@@ -60,7 +60,8 @@ internal fun SearchScreen(state: SearchState, recent: List<String>, liked: Set<S
                 if (state.query.isNotEmpty()) IconButton(onClick = { onQuery("") }) { Icon(Icons.Rounded.Close, "Clear search") }
             }
             Row(Modifier.fillMaxWidth().padding(vertical = MeloSpace.grid(3)), verticalAlignment = Alignment.CenterVertically) {
-                LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(MeloSpace.grid(2))) {
+                val filterRow = androidx.compose.foundation.lazy.rememberLazyListState()
+                LazyRow(Modifier.weight(1f).fadingEdges(filterRow), filterRow, horizontalArrangement = Arrangement.spacedBy(MeloSpace.grid(2))) {
                     item { Choice("All", all) { all = true } }
                     items(SearchFilter.entries) { filter -> Choice(filter.label, !all && filter == state.filter) { all = false; onFilter(filter) } }
                 }

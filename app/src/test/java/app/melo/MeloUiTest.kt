@@ -91,7 +91,7 @@ class MeloUiTest {
         awaitPlayback { !model.playback.value.playRequested }
         tab("Search").performClick()
         compose.onNodeWithText(seed.title).performTouchInput { click() }
-        compose.onNodeWithText("Song radio").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Song radio").performScrollTo().performClick()
         awaitPlayback { model.collection.value?.tracks?.contains(match) == true }
         compose.onNodeWithText("Night drive Radio").assertIsDisplayed()
         compose.onNodeWithText("Play radio").performScrollTo().performClick()

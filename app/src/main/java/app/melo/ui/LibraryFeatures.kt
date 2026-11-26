@@ -78,7 +78,7 @@ fun ArtistScreen(state: ArtistState, library: LibraryState, downloads: List<Down
             }
             Column(Modifier.fillMaxWidth().then(if (hasPortrait) Modifier else Modifier.pastelSurface(MeloColors.sage)).padding(Gutter)) {
                 if (!hasPortrait) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
-                LinerNote("Artist / ${history.size} songs in your history", color = if (hasPortrait) MeloColors.muted else MeloColors.text)
+                LinerNote("Artist / ${songCount(history.size)} in your history", color = if (hasPortrait) MeloColors.muted else MeloColors.text)
                 HeroTitle(name, if (!collapsed) Modifier.linerShared(shared) else Modifier)
                 Row(Modifier.padding(top = MeloSpace.grid(4)), horizontalArrangement = Arrangement.spacedBy(MeloSpace.grid(3))) {
                     if (songs.isNotEmpty()) {

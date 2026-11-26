@@ -42,6 +42,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -336,3 +337,15 @@ fun LabeledAction(icon: ImageVector, label: String, onClick: () -> Unit, modifie
             maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
     }
 }
+
+/** Fades a horizontal list into the background only on the side where more items are hidden, instead of a hard cut. */
+fun Modifier.fadingEdges(state: androidx.compose.foundation.lazy.LazyListState, width: Dp = MeloSpace.grid(8)): Modifier =
+    graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            val edge = width.toPx().coerceAtMost(size.width / 3)
+            if (state.canScrollBackward) drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(
+                listOf(Color.Transparent, Color.Black), startX = 0f, endX = edge), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+            if (state.canScrollForward) drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(
+                listOf(Color.Black, Color.Transparent), startX = size.width - edge, endX = size.width), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+        }

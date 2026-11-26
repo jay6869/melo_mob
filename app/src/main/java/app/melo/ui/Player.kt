@@ -73,7 +73,7 @@ internal fun QueuePanel(state: PlaybackState, onMove: (Int, Int) -> Unit, onRemo
     Box(modifier) {
         LazyColumn(state = list, modifier = Modifier.fillMaxSize().padding(horizontal = Gutter), contentPadding = PaddingValues(bottom = MeloSpace.grid(24))) {
             item(key = "heading") {
-                LinerNote("${state.queue.size} songs / your listening session")
+                LinerNote("${songCount(state.queue.size)} / your listening session")
                 HeroTitle("Up next")
                 SessionModePicker(state.sessionMode, onMode)
                 if (ordered.isEmpty()) EmptyState(Icons.Rounded.QueueMusic, "Nothing queued", "Play a song, then add more from its options.")
