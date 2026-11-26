@@ -1,4 +1,24 @@
-# Melo 0.8 · Liner Notes validation
+# Android 0.9.0 · Song radio and streaming recovery
+
+The Android live check built a 24-song station from Sade’s “Smooth Operator (Single Version)”. Media3 recognised the audio containers and read 64 KiB from both the seed and “Just the Two of Us (Edit)”. After changing the simulated default-network identifier, the test checked that Melo requested a fresh source and read audio starting at byte 524,288. Both requests used the host’s internet connection. No physical phone was attached for an audible playback or Wi-Fi to cellular handoff test.
+
+The app interaction test opened Song radio from the full player, started a matching local recording, and checked the original song attached to the queue. Separate tests cover selection from offline music, filtering duplicates and dismissed recordings, and retaining the original song as autoplay adds tracks.
+
+# Android 0.8.1 · Playback source navigation and resource use
+
+Date: 1 November 2026, Asia/Colombo. Android: `app.melo`, `0.8.1-preview`, version code 9. Windows remains at 0.8.0; its source and binaries were not changed.
+
+- **Navigation:** the player and tablet pane link the album, remote playlist, saved playlist or personal mix to its actual identity. Queue entries retain that identity through track changes, reordering, removal/Undo and queue persistence. The original loaded collection is reused after browsing elsewhere. A cold restart can use catalogue cache and the source's queued tracks while refreshing. Old queue files remain compatible; missing or malformed identity does not create an invented link. Deleted saved playlists are handled without interrupting playback.
+- **Resource work:** paused playback performs no periodic UI progress reads; seeks still publish immediately. Hidden activities stop the sleeve drift and now-playing bars, and lifecycle subscriptions stop progress and artwork observation. Bar heights and capsule progress are read during drawing, avoiding animation-driven recomposition. Queue metadata is reused until timeline/metadata changes; each entry is read once per snapshot, with repeated source identities decoded once. Unreachable detail pages and their saved screen state are released after navigation transitions. Existing audio quality, effects, decoder and buffering settings are unchanged.
+- **Checks:** all 123 local Android tests passed; five opt-in live-provider cases skipped (128 total), zero failures/errors. New tests cover source metadata/persistence/legacy compatibility, queue Undo identity, all-theme accessible headings, actual player-to-playlist/album navigation, and selecting another source-album song. A simulated paused minute adds no progress reads, while a seek updates immediately. A 100-entry queue snapshot reads each entry once and shares its decoded source identity. The full Android lint and shrunk preview build passed; lint reports zero errors and 23 existing warnings. APK signature verification passed with the existing development certificate.
+- **Evidence:** current player renders in Light, Dark and AMOLED and the source-navigation captures are in `artifacts/android-0.8.1/ui/`. These are labelled local test fixtures. Build/lint/signature/device logs are in its `logs/` folder, and current XML results are in `artifacts/android-test-results.zip`. `artifacts/Melo.apk` and `artifacts/Melo-0.8.1-preview.apk` are the new Android build. The source archive includes the updated Android code alongside unchanged Windows code; 0.8.0 source and test archives are retained for reference.
+- **Device limits:** `adb devices -l` found no attached phone. Total RAM/CPU savings, physical sound output, real-device frame timing and TalkBack remain unmeasured. The test results establish the removed work and navigation behaviour; they do not establish a percentage reduction on a phone.
+
+Reproduce with `:app:testDebugUnitTest :app:lintDebug :app:assemblePreview`. No new runtime dependency, network probe, analytics or asset service was introduced.
+
+---
+
+# Historical validation · Melo 0.8 · Liner Notes
 
 Date: 29 October 2026, Asia/Colombo. Android: `app.melo`, version `0.8.0-preview`, code 8, minSdk 26. Windows: `0.8.0`, x64.
 

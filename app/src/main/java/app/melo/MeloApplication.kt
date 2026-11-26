@@ -38,13 +38,14 @@ class MeloApplication : Application() {
         NewPipe.init(downloader, Localization("en", "GB"), ContentCountry("GB"))
         library = LibraryStore(this)
         network = NetworkMonitor(this)
-        val sources = SourceInfoStore()
+        val sources = SourceInfoStore { network.state.value.network }
         val catalogueCache = CatalogueCache(java.io.File(filesDir, "catalogue"))
         music = MusicRepository(sources, catalogueCache) { network.state.value.online }
         // Keep personal mix snapshots separate so a busy search history cannot evict the week's discoveries.
         discovery = PersonalDiscoveryRepository(CatalogueCache(java.io.File(filesDir, "discovery")), music::radio, { network.state.value.online })
         audio = AudioEngine(this, downloader.client, library, sources)
         audio.online = { network.state.value.online }
+        audio.networkId = { network.state.value.network }
         downloads = DownloadRepository(DownloadRepository.folder(this), java.io.File(filesDir, "downloads.json"), AndroidDownloadGateway(this),
             { track ->
                 val resolved = audio.resolve(track.url, library.preferences.value.highQuality)

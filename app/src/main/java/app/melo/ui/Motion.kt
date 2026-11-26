@@ -8,6 +8,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+
+/** Decoration rests when the activity is hidden; the background audio service keeps playing. */
+@Composable
+internal fun rememberUiActive(): Boolean {
+    val state by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
+    return state.isAtLeast(Lifecycle.State.STARTED)
+}
 
 @Immutable
 data class MeloMotionPolicy(val reduced: Boolean = false) {

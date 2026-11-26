@@ -75,9 +75,10 @@ fun MiniPlayer(model: MeloViewModel, state: PlaybackState, onOpen: () -> Unit, m
 
 @Composable
 private fun MiniProgress(model: MeloViewModel, color: Color) {
-    val progress by model.progress.collectAsStateWithLifecycle()
+    val progress = model.progress.collectAsStateWithLifecycle()
     Canvas(Modifier.fillMaxWidth().height(MeloSpace.hairline)) {
-        val fraction = if (progress.duration > 0) (progress.position.toFloat() / progress.duration).coerceIn(0f, 1f) else 0f
+        val current = progress.value
+        val fraction = if (current.duration > 0) (current.position.toFloat() / current.duration).coerceIn(0f, 1f) else 0f
         drawRect(color.copy(alpha = .2f)); drawRect(color, size = androidx.compose.ui.geometry.Size(size.width * fraction, size.height))
     }
 }
@@ -86,14 +87,16 @@ private fun MiniProgress(model: MeloViewModel, color: Color) {
 @Composable
 internal fun LivingSleeve(tones: ArtworkTones?, playing: Boolean, modifier: Modifier = Modifier) {
     val palette = MeloColors; val reduced = LocalMeloMotion.current.reduced
+    val active = rememberUiActive()
     val drift = remember { Animatable(0f) }
-    LaunchedEffect(playing, reduced) {
-        if (reduced) drift.snapTo(0f)
+    LaunchedEffect(playing, reduced, active) {
+        if (reduced || !active) drift.snapTo(0f)
         else if (!playing) drift.animateTo(0f, tween(MeloDuration.large, easing = MeloEasing.enter))
         else { var target = 1f; while (isActive) { drift.animateTo(target, tween(MeloDuration.drift, easing = LinearEasing)); target = -target } }
     }
     val light = tones?.strong ?: palette.accent
     val wash = tones?.wash ?: palette.background
+    val blur = remember(reduced) { if (Build.VERSION.SDK_INT >= 31 && !reduced) BlurEffect(8f, 8f, TileMode.Clamp) else null }
     val noise = remember {
         val bitmap = createBitmap(64, 64)
         val random = java.util.Random(47)
@@ -104,7 +107,7 @@ internal fun LivingSleeve(tones: ArtworkTones?, playing: Boolean, modifier: Modi
         Canvas(Modifier.size(MeloSpace.grid(48)).align(Alignment.Center).graphicsLayer {
             // Blur a small mesh and enlarge the layer, keeping the offscreen render target bounded.
             translationX = drift.value * size.width * .035f; translationY = drift.value * size.height * .02f; scaleX = 6f; scaleY = 6f
-            if (Build.VERSION.SDK_INT >= 31 && !reduced) renderEffect = BlurEffect(8f, 8f, TileMode.Clamp)
+            renderEffect = blur
         }) {
             drawRect(Brush.radialGradient(listOf(light.copy(alpha = if (palette.amoled) .16f else .2f), Color.Transparent), Offset(size.width * .12f, size.height * .15f), size.width * .9f))
             drawRect(Brush.radialGradient(listOf(palette.rose.copy(alpha = .4f), Color.Transparent), Offset(size.width * .9f, size.height * .62f), size.width * .8f))
@@ -116,17 +119,21 @@ internal fun LivingSleeve(tones: ArtworkTones?, playing: Boolean, modifier: Modi
 @Composable
 fun PlayerSurface(model: MeloViewModel, state: PlaybackState, liked: Boolean, onDismiss: () -> Unit, onQueue: () -> Unit,
     onSleep: () -> Unit, onPlaylist: () -> Unit, onLyrics: () -> Unit, onAudio: () -> Unit, onImportLyrics: () -> Unit,
-    embedded: Boolean = false, lyricsMode: Boolean = false, onSleeve: () -> Unit = {}) {
+    embedded: Boolean = false, lyricsMode: Boolean = false, onSleeve: () -> Unit = {}, onOpenOrigin: () -> Unit = {}) {
     val context by model.playContext.collectAsStateWithLifecycle()
     val lyrics by model.lyrics.collectAsStateWithLifecycle()
     val settings by model.preferences.collectAsStateWithLifecycle()
+    val library by model.library.collectAsStateWithLifecycle()
     val track = state.current ?: return
     val feedback = rememberMeloFeedback()
     val tones = rememberArtworkTones(track)
-    SleevePanel(state, context, liked, tones, onDismiss, onQueue, onSleep, onPlaylist, onLyrics, onAudio,
+    val title = state.origin?.let { origin -> origin.playlistId?.let { id -> library.playlists.firstOrNull { it.id == id }?.name } ?: origin.title }
+        ?: if (state.origins.any { it != null }) "Your queue" else context
+    SleevePanel(state, title,
+        liked, tones, onDismiss, onQueue, onSleep, onPlaylist, onLyrics, onAudio,
         onLike = { feedback.confirm(); model.like(track) }, onPrevious = model::previous, onNext = model::next,
         onToggle = { feedback.tick(); if (state.error != null) model.retryPlayback() else model.togglePlay() }, onShuffle = model::shuffle, onRepeat = model::repeat,
-        onMode = model::sessionMode, embedded = embedded, lyricsMode = lyricsMode, onSleeve = onSleeve, eqActive = settings.audio.equalizer,
+        onMode = model::sessionMode, embedded = embedded, lyricsMode = lyricsMode, onSleeve = onSleeve, eqActive = settings.audio.equalizer, onOpenOrigin = onOpenOrigin,
         scrubber = { SleeveScrubber(model, state, tones?.strong ?: MeloColors.accent) }, lyrics = {
             LyricsPlayerScreen(model, lyrics, track, onSleeve, onImportLyrics, embedded = true)
         })
@@ -137,6 +144,7 @@ internal fun SleevePanel(state: PlaybackState, context: String, liked: Boolean, 
     onSleep: () -> Unit, onPlaylist: () -> Unit, onLyrics: () -> Unit, onAudio: () -> Unit, onLike: () -> Unit, onPrevious: () -> Unit,
     onNext: () -> Unit, onToggle: () -> Unit, onShuffle: () -> Unit, onRepeat: () -> Unit, onMode: (SessionMode) -> Unit,
     embedded: Boolean = false, lyricsMode: Boolean = false, onSleeve: () -> Unit = {}, eqActive: Boolean = false,
+    onOpenOrigin: () -> Unit = {},
     scrubber: @Composable () -> Unit, lyrics: @Composable () -> Unit) {
     val track = state.current ?: return
     val strong = tones?.strong ?: MeloColors.accent
@@ -152,10 +160,15 @@ internal fun SleevePanel(state: PlaybackState, context: String, liked: Boolean, 
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().then(if (embedded) Modifier else Modifier.playerDrag(false)).padding(horizontal = Gutter, vertical = MeloSpace.grid(2)), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onDismiss) { Icon(if (embedded) Icons.Rounded.OpenInFull else Icons.Rounded.KeyboardArrowDown, if (embedded) "Open full player" else "Close player") }
-                Column(Modifier.weight(1f).padding(horizontal = MeloSpace.grid(2))) {
+                val origin = state.origin
+                Column(Modifier.weight(1f).sizeIn(minHeight = MeloSpace.touch)
+                    .then(if (origin != null) Modifier.clickable(onClickLabel = "Open $context", role = Role.Button, onClick = onOpenOrigin) else Modifier)
+                    .padding(horizontal = MeloSpace.grid(2)), verticalArrangement = Arrangement.Center) {
                     LinerNote("From")
-                    Text(if (state.auto.getOrNull(state.index) == true && state.autoFrom.isNotBlank()) "Songs like ${state.autoFrom}" else context,
-                        style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val seed = state.autoContexts.getOrNull(state.index).orEmpty().ifBlank { state.autoFrom }
+                    Text(if (origin == null && state.auto.getOrNull(state.index) == true && seed.isNotBlank()) "Songs like $seed" else context,
+                        style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        textDecoration = if (origin != null) TextDecoration.Underline else null)
                 }
                 IconButton(onClick = onPlaylist) { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, "Add to playlist") }
             }
@@ -206,6 +219,9 @@ internal fun SleevePanel(state: PlaybackState, context: String, liked: Boolean, 
                     LabeledAction(Icons.AutoMirrored.Rounded.QueueMusic, "Queue", onQueue, Modifier.weight(1f))
                 }
                 SectionTitle("Up next", action = "Queue", onAction = onQueue)
+                LocalSongActions.current?.let { actions ->
+                    TextButton(onClick = { actions.radio(track) }) { Icon(Icons.Rounded.Radio, null); Spacer(Modifier.width(MeloSpace.grid(2))); Text("Song radio") }
+                }
                 SessionChips(state.sessionMode, onMode)
                 state.queue.getOrNull(state.index + 1)?.let { next ->
                     Row(Modifier.fillMaxWidth().padding(vertical = MeloSpace.grid(4)).clickable(onClick = onQueue), verticalAlignment = Alignment.CenterVertically) {

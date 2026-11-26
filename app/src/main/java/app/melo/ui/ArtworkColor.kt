@@ -16,6 +16,9 @@ import androidx.core.graphics.scale
 import app.melo.data.Track
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.math.abs
 import kotlin.math.min
 
@@ -115,10 +118,12 @@ object ArtworkColor {
 
 @Composable
 fun rememberArtworkTones(track: Track?): ArtworkTones? {
-    val revision by ArtworkColor.revision.collectAsState()
+    val url = track?.artwork
+    val seed by remember(url) { ArtworkColor.revision.map { url?.let(ArtworkColor::cached) }.distinctUntilChanged() }
+        .collectAsStateWithLifecycle(initialValue = url?.let(ArtworkColor::cached))
     val palette = MeloColors
-    val target = remember(track?.artwork, revision, palette.dark, palette.amoled) {
-        track?.artwork?.let(ArtworkColor::cached)?.let { ArtworkColor.tones(it, palette.dark, palette.amoled) }
+    val target = remember(seed, palette.dark, palette.amoled) {
+        seed?.let { ArtworkColor.tones(it, palette.dark, palette.amoled) }
     } ?: return null
     val motion = LocalMeloMotion.current
     val wash by animateColorAsState(target.wash, tween(motion.duration(MeloDuration.large)), label = "wash")

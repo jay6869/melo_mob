@@ -8,22 +8,23 @@ import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask
 
 /** Share source lookups between direct links, playback, and discovery. Never persist signed URLs. */
-class SourceInfoStore {
+class SourceInfoStore(private val networkId: () -> String = { "" }) {
     private data class Entry(val info: StreamInfo, val time: Long)
-    private val cache = ConcurrentHashMap<String, Entry>()
-    private val pending = ConcurrentHashMap<String, FutureTask<StreamInfo>>()
+    private val cache = ConcurrentHashMap<Pair<String, String>, Entry>()
+    private val pending = ConcurrentHashMap<Pair<String, String>, FutureTask<StreamInfo>>()
     fun get(url: String): StreamInfo {
-        cache[url]?.takeIf { System.currentTimeMillis() - it.time < 10 * 60_000 }?.let { return it.info }
+        val key = url to networkId()
+        cache[key]?.takeIf { System.currentTimeMillis() - it.time < 10 * 60_000 }?.let { return it.info }
         val task = FutureTask {
             StreamInfo.getInfo(ServiceList.YouTube, url).also { info ->
                 if (cache.size >= 40) cache.entries.minByOrNull { it.value.time }?.let { cache.remove(it.key, it.value) }
-                cache[url] = Entry(info, System.currentTimeMillis())
+                cache[key] = Entry(info, System.currentTimeMillis())
             }
         }
-        val existing = pending.putIfAbsent(url, task)
+        val existing = pending.putIfAbsent(key, task)
         val active = existing ?: task.also { it.run() }
         return try { active.get() } catch (error: ExecutionException) { throw IOException(error.cause?.message ?: "Source lookup failed", error.cause) }
-        finally { if (existing == null) pending.remove(url, task) }
+        finally { if (existing == null) pending.remove(key, task) }
     }
-    fun invalidate(url: String) { cache.remove(url) }
+    fun invalidate(url: String) { cache.remove(url to networkId()) }
 }

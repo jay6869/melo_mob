@@ -37,7 +37,11 @@ class MeloLoadErrorPolicy : DefaultLoadErrorHandlingPolicy(5) {
         val response = info.exception as? HttpDataSource.InvalidResponseCodeException
         if (response != null && response.responseCode in setOf(400, 401, 403, 404, 410, 429)) return C.TIME_UNSET
         if (info.errorCount > 5) return C.TIME_UNSET
-        return if (ConnectionErrors.transient(info.exception)) minOf(8_000L, 1_000L shl (info.errorCount - 1).coerceIn(0, 3))
+        val transient = ConnectionErrors.transient(info.exception)
+        // A song YouTube won't serve (removed, blocked, bot check) gets one fresh lookup, then fails fast so it can be skipped.
+        if (!transient && generateSequence(info.exception as Throwable) { it.cause }.any { it is SourceLookupException })
+            return if (info.errorCount > 1) C.TIME_UNSET else 1_500L
+        return if (transient) minOf(8_000L, 1_000L shl (info.errorCount - 1).coerceIn(0, 3))
             else super.getRetryDelayMsFor(info)
     }
 }

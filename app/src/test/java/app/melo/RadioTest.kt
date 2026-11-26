@@ -13,6 +13,22 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
 class RadioTest {
+    @Test fun stationsOnlyUsePlayableConnectedRecordingsOffline() {
+        val seed = Track("seed", "Anchored", "One", local = true)
+        val sameArtist = Track("local", "Ember", "One", local = true)
+        val playlistMate = Track("saved", "Moon", "Two")
+        val unrelated = Track("other", "Unrelated", "Three", local = true)
+        val onlineOnly = Track("stream", "Cloud", "Four")
+        val duplicate = sameArtist.copy(id = "another-id")
+        val hidden = playlistMate.copy(id = "hidden", title = "Hidden")
+        val library = LibraryState(local = listOf(seed, sameArtist, duplicate, unrelated),
+            playlists = listOf(MeloPlaylist(1, "Evenings", listOf(seed, playlistMate, onlineOnly, hidden))), dismissed = setOf(hidden.id))
+        val picks = SongRadio.tracks(seed, listOf(onlineOnly), library, listOf(playlistMate, hidden), false, .65f)
+        assertEquals(setOf("Moon", "Ember"), picks.map(Track::title).toSet())
+        assertEquals(2, picks.size)
+        val origin = PlaybackOrigin("Anchored Radio", radioSeed = seed)
+        assertEquals(origin, PlaybackOrigin.fromJson(origin.toJson()))
+    }
     private fun song(id: String, title: String, artist: String, seconds: Long = 210) =
         Track("https://music.youtube.com/watch?v=$id", title, artist, durationSeconds = seconds)
 

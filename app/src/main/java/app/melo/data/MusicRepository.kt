@@ -162,7 +162,10 @@ class MusicRepository(private val sources: SourceInfoStore, private val disk: Ca
                 messages.contains("429") || messages.contains("limiting") || messages.contains("captcha", true) -> "YouTube is limiting requests on this network. Please try again later."
                 messages.contains("UnknownHost") || generateSequence(error) { it.cause }.any { it is java.net.UnknownHostException } -> "You're offline. Downloads and imported music are ready to play."
                 error is java.net.SocketTimeoutException || messages.contains("timeout", true) -> "The connection took too long. Please try again."
-                messages.contains("age", true) || messages.contains("sign in", true) -> "This track needs a YouTube sign-in or age check. Try another version."
+                messages.contains("not a bot", true) || generateSequence(error) { it.cause }.any { it is org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException } ->
+                    "YouTube is asking this network to confirm it isn't a bot. Try again later, or switch between Wi-Fi and mobile data."
+                messages.contains("age-restricted", true) || messages.contains("age restricted", true) || messages.contains("confirm your age", true) || messages.contains("sign in", true) -> "This track needs a YouTube sign-in or age check. Try another version."
+                messages.contains("403") || messages.contains("410") -> "YouTube refused this audio link. Tap Retry to request a fresh one."
                 else -> "Couldn't load from YouTube Music. Try again, or try a different search."
             }
         }

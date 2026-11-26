@@ -83,18 +83,34 @@ class AutoQueue(
             if (!settings.autoplay || player.repeatMode != Player.REPEAT_MODE_OFF || !player.playWhenReady) return@launch
             val current = player.currentMediaItem?.toTrack() ?: return@launch
             if (upcoming().size >= MIN_UPCOMING) return@launch
+            val station = player.currentMediaItem?.playbackOrigin
+            val radioSeed = station?.radioSeed
             val vibe = session.vibeSeeds().filterNot { it.id == current.id }.take(2)
             // After repeated skips, follow the songs the listener stayed with rather than the one they're testing.
-            val seeds = if (mode == SessionMode.KEEP_MOOD) (listOfNotNull(anchor) + vibe + current).distinctBy(Track::id).take(3)
+            val seeds = if (radioSeed != null) listOf(radioSeed, current).distinctBy(Track::id)
+                else if (mode == SessionMode.KEEP_MOOD) (listOfNotNull(anchor) + vibe + current).distinctBy(Track::id).take(3)
                 else if (session.skipStreak >= 2 && vibe.isNotEmpty()) vibe + current else listOf(current) + vibe
             val connected = online()
             val pools = if (!connected) listOf(offline()) else seeds.map { seed ->
                 try { radio(seed) } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { emptyList() }
             }
-            if (generation != this@AutoQueue.generation) return@launch
+            if (generation != this@AutoQueue.generation || upcoming().size >= MIN_UPCOMING ||
+                !preferences().autoplay || player.repeatMode != Player.REPEAT_MODE_OFF || !player.playWhenReady) return@launch
+            if (player.currentMediaItem?.mediaId != current.id) {
+                job = null
+                topUp(settleMs())
+                return@launch
+            }
             val queued = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).toTrack() }
-            val picks = RadioRanker.pick(RadioRequest(pools, seeds.first(), library(), settings.discovery, session.snapshot(), queued, BATCH, mode, allowLocal = !connected))
-            if (picks.isNotEmpty()) player.addMediaItems(picks.map { mediaItem(it, seeds.first().title) })
+            val picks = if (radioSeed != null) {
+                // Offline candidates need a known link to the station, even after the initial list runs low.
+                SongRadio.tracks(radioSeed, if (connected) pools.flatten() else emptyList(), library(),
+                    if (connected) emptyList() else pools.flatten(), connected, settings.discovery, queued, BATCH, session.snapshot(), mode)
+            } else RadioRanker.pick(RadioRequest(pools, seeds.first(), library(), settings.discovery, session.snapshot(), queued, BATCH, mode, allowLocal = !connected))
+            if (picks.isNotEmpty()) player.addMediaItems(picks.map { pick ->
+                val item = mediaItem(pick, seeds.first().title)
+                if (radioSeed == null) item else item.withPlaybackOrigin(station)
+            })
         }
     }
 

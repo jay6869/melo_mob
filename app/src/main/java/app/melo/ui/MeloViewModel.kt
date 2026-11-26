@@ -26,6 +26,7 @@ import app.melo.playback.autoFrom
 import app.melo.playback.isAuto
 import app.melo.playback.toTrack
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -50,12 +51,16 @@ data class PlaybackState(
     val shuffle: Boolean = false, val repeat: Int = Player.REPEAT_MODE_OFF,
     val error: String? = null, val quality: String = "", val sleepUntil: Long? = null, val playRequested: Boolean = false,
     /** Per queue entry: added by autoplay, and the song autoplay is following. */
-    val auto: List<Boolean> = emptyList(), val autoContexts: List<String> = emptyList(), val autoFrom: String = "", val sessionMode: SessionMode = SessionMode.AUTOMATIC
-)
+    val auto: List<Boolean> = emptyList(), val autoContexts: List<String> = emptyList(), val autoFrom: String = "", val sessionMode: SessionMode = SessionMode.AUTOMATIC,
+    val origins: List<PlaybackOrigin?> = emptyList()
+) {
+    val origin get() = origins.getOrNull(index)?.takeIf { it.radioSeed != null || auto.getOrNull(index) != true }
+}
 data class Progress(val position: Long = 0, val duration: Long = 0)
 data class MoodStartState(val picked: List<String> = emptyList(), val loadingQuery: String = "", val errorQuery: String = "", val error: String? = null)
 data class CollectionState(val title: String = "", val tracks: List<Track> = emptyList(), val loading: Boolean = false, val error: String? = null, val cursor: PlaylistCursor? = null,
-                           val source: String = "YouTube Music", val saved: Boolean = false, val mix: DiscoveryKind? = null, val playlistId: Long? = null)
+                           val source: String = "YouTube Music", val saved: Boolean = false, val mix: DiscoveryKind? = null, val playlistId: Long? = null,
+                           val origin: PlaybackOrigin? = null)
 data class LyricsState(val trackId: String = "", val loading: Boolean = false, val document: LyricsDocument? = null, val error: String? = null)
 data class ArtistState(val profile: ArtistProfile, val loading: Boolean = true, val songs: List<Track> = emptyList(),
     val albums: List<Track> = emptyList(), val songsCursor: SearchCursor? = null, val albumsCursor: SearchCursor? = null,
@@ -100,6 +105,11 @@ class MeloViewModel(application: Application) : AndroidViewModel(application) {
     private var collectionJob: Job? = null
     private var searchGeneration = 0
     private var controller: MediaController? = null
+    private var queueSnapshot = PlaybackQueueSnapshot()
+    private val progressChanges = MutableStateFlow(0L)
+    private var playingCollection: Pair<PlaybackOrigin, CollectionState>? = null
+    private var pendingPlay: (() -> Unit)? = null
+    private val connectionResult = CompletableDeferred<Boolean>()
     private val controllerFuture = MediaController.Builder(application, SessionToken(application, ComponentName(application, PlaybackService::class.java)))
         .setListener(object : MediaController.Listener {
             override fun onExtrasChanged(controller: MediaController, extras: Bundle) {
@@ -117,7 +127,38 @@ class MeloViewModel(application: Application) : AndroidViewModel(application) {
     val weekSnapshot = mutableWeek.asStateFlow()
     private val mutableMoodStart = MutableStateFlow(MoodStartState())
     val moodStart = mutableMoodStart.asStateFlow()
-    fun playFrom(track: Track, list: List<Track>, context: String) { mutablePlayContext.value = context; play(track, list) }
+    fun playFrom(track: Track, list: List<Track>, context: String, origin: PlaybackOrigin? = null) {
+        val player = controller
+        if (player == null) {
+            if (connectionResult.isCompleted) mutableNotice.tryEmit("Couldn't connect to the player. Reopen Melo to try again.")
+            else pendingPlay = { playFrom(track, list, context, origin) }
+            return
+        }
+        mutablePlayContext.value = context
+        playingCollection = origin?.let { it to (collection.value?.takeIf { page -> page.origin == it } ?: CollectionState(it.title, list, origin = it, mix = it.mix, playlistId = it.playlistId)) }
+        play(player, track, list, origin)
+    }
+
+    /** Reuse the full loaded collection even after navigating elsewhere; disk cache covers process restarts. */
+    fun openPlayingCollection(): PlaybackOrigin? {
+        val state = playback.value
+        val origin = state.origin ?: return null
+        val queued = state.queue.filterIndexed { index, _ -> state.origins.getOrNull(index) == origin }
+        when {
+            origin.playlistId != null -> {
+                if (library.value.playlists.none { it.id == origin.playlistId }) { mutableNotice.tryEmit("This playlist was deleted. Your queue is still here."); return null }
+                openSavedPlaylist(origin.playlistId)
+            }
+            playingCollection?.first == origin -> restoreCollectionPage(playingCollection!!.second)
+            origin.mix != null -> {
+                if (personalDiscovery.value.mixes.any { it.kind == origin.mix }) openMix(origin.mix)
+                else restoreCollectionPage(CollectionState(origin.title, queued, source = "Made for you", saved = true, mix = origin.mix, origin = origin))
+            }
+            origin.radioSeed != null -> openRadio(origin.radioSeed)
+            origin.collection != null -> openCollection(origin.collection, queued)
+        }
+        return origin
+    }
     fun playMood(query: String) {
         val before = mutableMoodStart.value
         if (before.loadingQuery.isNotEmpty() || query in before.picked || before.picked.size >= 3) return
@@ -127,7 +168,10 @@ class MeloViewModel(application: Application) : AndroidViewModel(application) {
                 val result = app.music.search(query, SearchFilter.SONGS).items.filter { it.kind == ItemKind.SONG }
                 check(result.isNotEmpty()) { "No songs came back. Try another starting point." }
                 // A quick first tap can finish its search before the media-session connection.
-                check(kotlinx.coroutines.withTimeoutOrNull(3_000) { while (controller == null) delay(25); true } == true) { "The player is still connecting. Try again." }
+                if (!connectionResult.await()) {
+                    mutableMoodStart.value = before.copy(errorQuery = query, error = "Couldn't connect to the player. Reopen Melo to try again.")
+                    return@launch
+                }
                 if (playback.value.current == null) playFrom(result.first(), result, query) else enqueue(result.first())
                 mutableMoodStart.value = before.copy(picked = before.picked + query)
             } catch (cancelled: CancellationException) { throw cancelled }
@@ -135,23 +179,32 @@ class MeloViewModel(application: Application) : AndroidViewModel(application) {
             finally { mutableMoodStart.update { it.copy(loadingQuery = "") } }
         }
     }
-    val progress: StateFlow<Progress> = flow {
-        while (true) {
-            val player = controller
-            emit(Progress(player?.currentPosition?.coerceAtLeast(0) ?: 0, player?.duration?.takeIf { it != C.TIME_UNSET }?.coerceAtLeast(0) ?: 0))
-            delay(250)
-        }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Progress())
+    val progress: StateFlow<Progress> = playbackProgress(playback.map { it.playing }.distinctUntilChanged(), progressChanges) {
+        val player = controller
+        Progress(player?.currentPosition?.coerceAtLeast(0) ?: 0, player?.duration?.takeIf { it != C.TIME_UNSET }?.coerceAtLeast(0) ?: 0)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(0), Progress())
     private val listener = object : Player.Listener {
-        override fun onEvents(player: Player, events: Player.Events) { syncPlayback() }
+        override fun onEvents(player: Player, events: Player.Events) {
+            syncPlayback(events.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_METADATA_CHANGED))
+            if (events.containsAny(Player.EVENT_POSITION_DISCONTINUITY, Player.EVENT_TIMELINE_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION)) progressChanges.update { it + 1 }
+        }
     }
 
     init {
         controllerFuture.addListener({
-            try {
-                controller = controllerFuture.get().also { it.addListener(listener) }
-                syncPlayback()
-            } catch (_: Exception) { mutableNotice.tryEmit("Couldn't connect to the player. Reopen Melo to try again.") }
+            val connected = try { controllerFuture.get() } catch (_: Exception) {
+                pendingPlay = null
+                connectionResult.complete(false)
+                mutableNotice.tryEmit("Couldn't connect to the player. Reopen Melo to try again.")
+                return@addListener
+            }
+            controller = connected
+            connected.addListener(listener)
+            syncPlayback()
+            val selected = pendingPlay
+            pendingPlay = null
+            selected?.invoke()
+            connectionResult.complete(true)
         }, ContextCompat.getMainExecutor(application))
         viewModelScope.launch {
             app.library.awaitLoaded()
@@ -275,13 +328,38 @@ class MeloViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
     }
-    fun openCollection(track: Track) {
+    fun openRadio(seed: Track) {
         collectionJob?.cancel()
-        mutableCollection.value = CollectionState(track.title, loading = true)
+        val origin = PlaybackOrigin("${seed.title} Radio", radioSeed = seed)
+        val station = CollectionState(origin.title, loading = true, source = seed.artist, origin = origin)
+        mutableCollection.value = station
         collectionJob = viewModelScope.launch {
             try {
-                app.music.cachedPlaylist(track.url)?.let { page -> mutableCollection.value = CollectionState(track.title, page.tracks, loading = true, saved = true) }
-                val page = app.music.playlist(track.url); mutableCollection.value = CollectionState(track.title, page.tracks, cursor = page.cursor, saved = page.saved)
+                val related = if (seed.local) emptyList() else try { app.music.radio(seed) }
+                    catch (cancelled: CancellationException) { throw cancelled }
+                    catch (_: Exception) { emptyList() }
+                app.library.awaitLoaded()
+                app.downloads.awaitLoaded()
+                val downloaded = downloads.value.filter { it.status == DownloadStatus.COMPLETE }.map { it.track }
+                val picks = withContext(Dispatchers.Default) {
+                    SongRadio.tracks(seed, related, library.value, downloaded, network.value.online, preferences.value.discovery)
+                }
+                mutableCollection.value = station.copy(loading = false, tracks = picks,
+                    error = if (picks.isEmpty()) "No matching songs are available for this station right now." else null)
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (error: Exception) { mutableCollection.value = station.copy(loading = false, error = MusicRepository.friendlyError(error)) }
+        }
+    }
+
+    fun openCollection(track: Track, queued: List<Track> = emptyList()) {
+        collectionJob?.cancel()
+        val origin = PlaybackOrigin(track.title, collection = track)
+        mutableCollection.value = CollectionState(track.title, queued, loading = true, saved = queued.isNotEmpty(), origin = origin)
+        collectionJob = viewModelScope.launch {
+            try {
+                app.music.cachedPlaylist(track.url)?.let { page -> mutableCollection.value = CollectionState(track.title,
+                    if (queued.size > page.tracks.size) queued else page.tracks, loading = true, saved = true, origin = origin) }
+                val page = app.music.playlist(track.url); mutableCollection.value = CollectionState(track.title, page.tracks, cursor = page.cursor, saved = page.saved, origin = origin)
             }
             catch (cancelled: CancellationException) { throw cancelled }
             catch (error: Exception) { mutableCollection.update { it?.copy(loading = false, error = MusicRepository.friendlyError(error)) } }
@@ -295,13 +373,13 @@ class MeloViewModel(application: Application) : AndroidViewModel(application) {
     fun openSavedPlaylist(id: Long) {
         collectionJob?.cancel()
         library.value.playlists.firstOrNull { it.id == id }?.let { list ->
-            mutableCollection.value = CollectionState(list.name, list.tracks, source = "Your library", playlistId = id)
+            mutableCollection.value = CollectionState(list.name, list.tracks, source = "Your library", playlistId = id, origin = PlaybackOrigin(list.name, playlistId = id))
         }
     }
     fun openMix(kind: DiscoveryKind) {
         collectionJob?.cancel()
         val mix = personalDiscovery.value.mixes.firstOrNull { it.kind == kind } ?: return
-        mutableCollection.value = CollectionState(mix.title, mix.tracks, source = "Made for you", saved = personalDiscovery.value.saved, mix = kind)
+        mutableCollection.value = CollectionState(mix.title, mix.tracks, source = "Made for you", saved = personalDiscovery.value.saved, mix = kind, origin = PlaybackOrigin(mix.title, mix = kind))
     }
     fun saveMix() = action {
         val state = collection.value?.takeIf { it.mix != null && it.tracks.isNotEmpty() } ?: return@action
@@ -332,17 +410,22 @@ class MeloViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun play(track: Track, list: List<Track> = listOf(track)) {
-        val player = controller ?: run { mutableNotice.tryEmit("The player is still connecting. Try again in a moment."); return }
+    private fun play(player: MediaController, track: Track, list: List<Track>, origin: PlaybackOrigin?) {
         val songs = list.filter { it.kind == ItemKind.SONG }.distinctBy(Track::id)
         val all = if (songs.any { it.id == track.id }) songs else listOf(track)
-        player.setMediaItems(all.map(app.audio::mediaItem), all.indexOfFirst { it.id == track.id }.coerceAtLeast(0), 0)
+        player.setMediaItems(all.map { app.audio.mediaItem(it, origin = origin) }, all.indexOfFirst { it.id == track.id }.coerceAtLeast(0), 0)
         player.prepare(); player.play()
         // Only a song picked from the current results makes its query worth remembering.
         val query = search.value.query
         if (query.isNotBlank() && search.value.items.any { it.id == track.id }) action { app.library.rememberSearch(query) }
     }
-    fun togglePlay() { controller?.let { if (it.playWhenReady) it.pause() else { if (it.playbackState == Player.STATE_IDLE) it.prepare(); it.play() } } }
+    fun togglePlay() { controller?.let { player ->
+        when {
+            player.playbackState == Player.STATE_ENDED -> { player.seekToDefaultPosition(); player.play() }
+            player.playWhenReady -> player.pause()
+            else -> { if (player.playbackState == Player.STATE_IDLE) player.prepare(); player.play() }
+        }
+    } }
     fun next() { controller?.seekToNextMediaItem() }
     fun previous() { controller?.seekToPrevious() }
     fun seek(position: Long) { controller?.seekTo(position) }
@@ -350,7 +433,7 @@ class MeloViewModel(application: Application) : AndroidViewModel(application) {
     fun repeat() { controller?.let { it.repeatMode = when (it.repeatMode) { Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL; Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE; else -> Player.REPEAT_MODE_OFF } } }
     fun enqueue(track: Track, next: Boolean = false) {
         controller?.let { player ->
-            if (player.mediaItemCount == 0) { play(track); return }
+            if (player.mediaItemCount == 0) { playFrom(track, listOf(track), "Your queue"); return }
             // Like "Next in queue" elsewhere: songs the listener adds play before autoplay's picks.
             val firstAuto = (player.currentMediaItemIndex + 1 until player.mediaItemCount).firstOrNull { player.getMediaItemAt(it).isAuto }
             player.addMediaItem(if (next) player.currentMediaItemIndex + 1 else firstAuto ?: player.mediaItemCount, app.audio.mediaItem(track))
@@ -358,8 +441,8 @@ class MeloViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
     fun removeQueue(index: Int) { controller?.let { if (index in 0 until it.mediaItemCount) it.removeMediaItem(index) } }
-    fun restoreQueue(index: Int, track: Track, autoFrom: String? = null) {
-        controller?.let { it.addMediaItem(index.coerceIn(0, it.mediaItemCount), app.audio.mediaItem(track, autoFrom)) }
+    fun restoreQueue(index: Int, track: Track, autoFrom: String? = null, origin: PlaybackOrigin? = null) {
+        controller?.let { it.addMediaItem(index.coerceIn(0, it.mediaItemCount), app.audio.mediaItem(track, autoFrom, origin)) }
     }
     fun moveQueue(index: Int, destination: Int) { controller?.let { if (index in 0 until it.mediaItemCount && destination in 0 until it.mediaItemCount) it.moveMediaItem(index, destination) } }
     fun jumpQueue(index: Int) { controller?.let { if (index in 0 until it.mediaItemCount) { it.seekToDefaultPosition(index); it.prepare(); it.play() } } }
@@ -538,16 +621,15 @@ class MeloViewModel(application: Application) : AndroidViewModel(application) {
         if (playback.value.current?.id == id) mutableLyrics.value = LyricsState(id, document = document)
     }
 
-    private fun syncPlayback() {
+    private fun syncPlayback(refreshQueue: Boolean = true) {
         val player = controller ?: return
-        val track = player.currentMediaItem?.toTrack()
+        if (refreshQueue) queueSnapshot = PlaybackQueueSnapshot.read(player)
+        val track = queueSnapshot.tracks.getOrNull(player.currentMediaItemIndex) ?: player.currentMediaItem?.toTrack()
         mutablePlayback.update { previous ->
             previous.copy(connected = true, current = track, playing = player.isPlaying, playRequested = player.playWhenReady,
                 loading = player.playbackState == Player.STATE_BUFFERING,
-                queue = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).toTrack() },
-                auto = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).isAuto },
-                autoContexts = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).autoFrom },
-                autoFrom = (player.currentMediaItemIndex + 1 until player.mediaItemCount).map(player::getMediaItemAt).firstOrNull { it.isAuto }?.autoFrom.orEmpty(),
+                queue = queueSnapshot.tracks, auto = queueSnapshot.automatic, autoContexts = queueSnapshot.contexts, origins = queueSnapshot.origins,
+                autoFrom = (player.currentMediaItemIndex + 1 until queueSnapshot.tracks.size).firstOrNull { queueSnapshot.automatic[it] }?.let { queueSnapshot.contexts[it] }.orEmpty(),
                 index = player.currentMediaItemIndex.coerceAtLeast(0), shuffle = player.shuffleModeEnabled,
                 repeat = player.repeatMode, error = player.playerError?.let {
                     if (track?.local == true) "Couldn't open this file. Import it again if it was moved or deleted."

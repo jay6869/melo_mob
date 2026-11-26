@@ -119,13 +119,20 @@ class PlaybackService : MediaSessionService() {
                 if (expired && !source.local && retriedId != source.id) {
                     retriedId = source.id
                     app.audio.invalidate(source.url)
-                    player.prepare()
+                    // Media3 reports the error before entering idle. Retry after that transition completes.
+                    main.launch {
+                        if (player.currentMediaItem == item && player.playerError != null && player.playWhenReady) player.prepare()
+                    }
                 } else if (skippable(error) && skipsInRow < 3 && player.hasNextMediaItem()) {
                     skipsInRow++
                     val reason = if (source.local) "the file can't be opened" else "it isn't available"
                     session?.broadcastCustomCommand(SessionCommand(SKIPPED, Bundle.EMPTY),
                         Bundle().apply { putString("message", "Skipped “${source.title}”: $reason.") })
-                    scope.launch(Dispatchers.Main) { player.seekToNextMediaItem(); player.prepare(); player.play() }
+                    main.launch {
+                        if (player.currentMediaItem == item && player.playerError != null && player.playWhenReady && player.hasNextMediaItem()) {
+                            player.seekToNextMediaItem(); player.prepare()
+                        }
+                    }
                 }
             }
         })
@@ -182,7 +189,7 @@ class PlaybackService : MediaSessionService() {
             val saved = app.queue.read()
             withContext(Dispatchers.Main) {
                 if (saved != null && player.mediaItemCount == 0) {
-                    player.setMediaItems(saved.tracks.map(app.audio::mediaItem), saved.index, saved.position)
+                    player.setMediaItems(saved.tracks.mapIndexed { index, track -> app.audio.mediaItem(track, origin = saved.origins.getOrNull(index)) }, saved.index, saved.position)
                     player.shuffleModeEnabled = saved.shuffle; player.repeatMode = saved.repeat
                 }
             }
@@ -222,7 +229,8 @@ class PlaybackService : MediaSessionService() {
     }
     private fun saveQueue(player: Player) {
         val snapshot = SavedQueue((0 until player.mediaItemCount).map { player.getMediaItemAt(it).toTrack() },
-            player.currentMediaItemIndex.coerceAtLeast(0), player.currentPosition.coerceAtLeast(0), player.shuffleModeEnabled, player.repeatMode)
+            player.currentMediaItemIndex.coerceAtLeast(0), player.currentPosition.coerceAtLeast(0), player.shuffleModeEnabled, player.repeatMode,
+            (0 until player.mediaItemCount).map { player.getMediaItemAt(it).playbackOrigin })
         app.scope.launch { runCatching { app.queue.save(snapshot) } }
     }
     private fun finishListening(manualSkip: Boolean) {

@@ -23,12 +23,12 @@ import androidx.compose.ui.zIndex
 import app.melo.data.*
 import kotlinx.coroutines.launch
 
-internal data class QueueEntry(val key: String, val original: Int, val track: Track, val automatic: Boolean, val from: String)
+internal data class QueueEntry(val key: String, val original: Int, val track: Track, val automatic: Boolean, val from: String, val origin: PlaybackOrigin? = null)
 
 @Composable
 fun QueueSheet(model: MeloViewModel, state: PlaybackState, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MeloColors.background, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        QueuePanel(state, model::moveQueue, model::removeQueue, { entry -> model.restoreQueue(entry.original, entry.track, entry.from.takeIf { entry.automatic }) },
+        QueuePanel(state, model::moveQueue, model::removeQueue, { entry -> model.restoreQueue(entry.original, entry.track, entry.from.takeIf { entry.automatic }, entry.origin) },
             model::jumpQueue, model::sessionMode, Modifier.fillMaxWidth().fillMaxHeight(.9f))
     }
 }
@@ -37,8 +37,8 @@ fun QueueSheet(model: MeloViewModel, state: PlaybackState, onDismiss: () -> Unit
 @Composable
 internal fun QueuePanel(state: PlaybackState, onMove: (Int, Int) -> Unit, onRemove: (Int) -> Unit, onRestore: (QueueEntry) -> Unit,
     onJump: (Int) -> Unit, onMode: (SessionMode) -> Unit, modifier: Modifier = Modifier) {
-    val entries = remember(state.queue, state.auto, state.autoContexts) {
-        state.queue.mapIndexed { index, track -> QueueEntry("q:$index:${track.id}", index, track, state.auto.getOrNull(index) == true, state.autoContexts.getOrNull(index).orEmpty()) }
+    val entries = remember(state.queue, state.auto, state.autoContexts, state.origins) {
+        state.queue.mapIndexed { index, track -> QueueEntry("q:$index:${track.id}", index, track, state.auto.getOrNull(index) == true, state.autoContexts.getOrNull(index).orEmpty(), state.origins.getOrNull(index)) }
     }
     val ordered = remember(entries) { mutableStateListOf<QueueEntry>().apply { addAll(entries) } }
     val list = rememberLazyListState()

@@ -69,12 +69,13 @@ class LinerInteractionTest {
 
     @Test fun removingAnItemOffersUndoAndKeepsItsOriginalProvenance() {
         val track = Track("undo-fixture", "Undo specimen", "Local fixture", local = true)
-        val state = mutableStateOf(PlaybackState(current = track, queue = listOf(track), auto = listOf(true), autoContexts = listOf("A real seed")))
+        val origin = PlaybackOrigin("Original playlist", playlistId = 8)
+        val state = mutableStateOf(PlaybackState(current = track, queue = listOf(track), auto = listOf(true), autoContexts = listOf("A real seed"), origins = listOf(origin)))
         var restored: QueueEntry? = null
         compose.setContent { MeloTheme { QueuePanel(state.value, { _, _ -> }, { state.value = state.value.copy(current = null, queue = emptyList()) }, { restored = it }, {}, {}, Modifier.fillMaxSize()) } }
         compose.onNode(hasText(track.title) and hasClickAction()).performTouchInput { swipeLeft() }
         compose.onNodeWithText("Undo", useUnmergedTree = true).assertIsDisplayed().performClick()
-        compose.runOnIdle { assertEquals(track, restored?.track); assertEquals("A real seed", restored?.from); assertEquals(true, restored?.automatic) }
+        compose.runOnIdle { assertEquals(track, restored?.track); assertEquals("A real seed", restored?.from); assertEquals(true, restored?.automatic); assertEquals(origin, restored?.origin) }
     }
 }
 

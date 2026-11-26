@@ -96,7 +96,9 @@ fun Artwork(track: Track?, modifier: Modifier = Modifier, round: Boolean = false
                 onSuccess = { result -> (result.result.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap?.let { ArtworkColor.record(art, it) } })
             // Large video covers fade in over the standard one, which stays visible if the large size doesn't exist.
             if (px > 226) ArtworkUrl.largeVideoThumbnail(art)?.let { large ->
-                AsyncImage(model = ImageRequest.Builder(LocalContext.current).data(large).crossfade(true).build(), contentDescription = null,
+                val context = LocalContext.current
+                val request = remember(context, large) { ImageRequest.Builder(context).data(large).crossfade(true).build() }
+                AsyncImage(model = request, contentDescription = null,
                     contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }
         }
@@ -213,6 +215,7 @@ internal fun TrackOverflow(track: Track, onNext: () -> Unit, onQueue: () -> Unit
         DialogOption("Add to queue") { open = false; onQueue() }
         DialogOption("Add to playlist") { open = false; onPlaylist() }
         actions?.let {
+            if (track.kind == ItemKind.SONG) DialogOption("Song radio") { open = false; it.radio(track) }
             DialogOption("View artist") { open = false; it.artist(track) }
             if (!track.local) DialogOption(it.downloadLabel(track)) { open = false; it.download(track) }
         }
@@ -223,22 +226,24 @@ internal fun TrackOverflow(track: Track, onNext: () -> Unit, onQueue: () -> Unit
 
 /** Whether audio is actually moving, so "now playing" marks can rest while paused. */
 val LocalIsPlaying = compositionLocalOf { false }
-data class SongActions(val artist: (Track) -> Unit, val download: (Track) -> Unit, val downloadLabel: (Track) -> String)
+data class SongActions(val artist: (Track) -> Unit, val download: (Track) -> Unit, val downloadLabel: (Track) -> String, val radio: (Track) -> Unit)
 val LocalSongActions = compositionLocalOf<SongActions?> { null }
 
 /** Three bars that bounce while playing and settle into a still chord when paused. */
 @Composable
 fun NowPlayingBars(playing: Boolean, color: Color, modifier: Modifier = Modifier) {
     val rest = listOf(.45f, .8f, .6f)
-    val heights = if (playing && !LocalMeloMotion.current.reduced) {
+    val active = rememberUiActive()
+    val heights = if (playing && active && !LocalMeloMotion.current.reduced) {
         val transition = rememberInfiniteTransition(label = "bars")
         listOf(MeloDuration.barsMedium, MeloDuration.barsFast, MeloDuration.barsSlow).mapIndexed { index, period ->
-            transition.animateFloat(.25f, 1f, infiniteRepeatable(tween(period, easing = MeloEasing.enter), RepeatMode.Reverse), label = "bar$index").value
+            transition.animateFloat(.25f, 1f, infiniteRepeatable(tween(period, easing = MeloEasing.enter), RepeatMode.Reverse), label = "bar$index")
         }
-    } else rest
+    } else null
     Canvas(modifier) {
         val bar = size.width / 5f
-        heights.forEachIndexed { index, fraction ->
+        rest.forEachIndexed { index, resting ->
+            val fraction = heights?.get(index)?.value ?: resting
             val height = size.height * fraction
             drawRoundRect(color, Offset(bar * (index * 2), size.height - height), Size(bar, height), CornerRadius(bar / 2))
         }

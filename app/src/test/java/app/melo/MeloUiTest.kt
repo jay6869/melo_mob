@@ -26,6 +26,8 @@ import app.melo.data.ThemeMode
 import app.melo.data.Track
 import app.melo.data.DiscoveryKind
 import app.melo.ui.paletteFor
+import app.melo.ui.MeloViewModel
+import app.melo.ui.MeloSpace
 import org.junit.Assert.assertEquals
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.android.asCoroutineDispatcher
@@ -50,6 +52,105 @@ class MeloUiTest {
         override fun after() { service?.destroy(); Dispatchers.resetMain() }
     }
     @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test fun latestPlayTapWhileConnectingStartsTheChosenSong() {
+        val owner = object : androidx.lifecycle.ViewModelStoreOwner {
+            override val viewModelStore = androidx.lifecycle.ViewModelStore()
+        }
+        val audio = localAudioFixture()
+        val first = Track("first-tap", "First choice", "Artist", url = audio, local = true)
+        val last = first.copy(id = "last-tap", title = "Last choice")
+        try {
+            val model = compose.runOnUiThread {
+                val factory = androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.getInstance(compose.activity.application)
+                androidx.lifecycle.ViewModelProvider(owner, factory)[MeloViewModel::class.java].also {
+                    org.junit.Assert.assertFalse(it.playback.value.connected)
+                    it.playFrom(first, listOf(first), "Search")
+                    it.playFrom(last, listOf(last), "Search")
+                }
+            }
+            awaitPlayback { model.playback.value.current?.id == last.id && model.playback.value.playRequested }
+        } finally { compose.runOnUiThread { owner.viewModelStore.clear() } }
+    }
+
+    @Test fun playerRadioShowsMatchesAndPlaysTheSelectedStation() {
+        val library = (compose.activity.application as MeloApplication).library
+        val audio = localAudioFixture()
+        val seed = Track("radio-seed", "Night drive", "Station artist", url = audio, local = true)
+        val match = Track("radio-match", "After dusk", "Station artist", url = audio, local = true)
+        kotlinx.coroutines.runBlocking {
+            library.awaitLoaded()
+            library.setPreferences(library.preferences.value.copy(autoplay = false))
+            library.addLocal(listOf(seed, match))
+        }
+        val model = androidx.lifecycle.ViewModelProvider(compose.activity)[MeloViewModel::class.java]
+        awaitPlayback { model.playback.value.connected }
+        compose.runOnUiThread { model.playFrom(seed, listOf(seed), "Your library") }
+        awaitPlayback { model.playback.value.current?.id == seed.id }
+        compose.runOnUiThread { model.togglePlay() }
+        awaitPlayback { !model.playback.value.playRequested }
+        tab("Search").performClick()
+        compose.onNodeWithText(seed.title).performTouchInput { click() }
+        compose.onNodeWithText("Song radio").performScrollTo().performClick()
+        awaitPlayback { model.collection.value?.tracks?.contains(match) == true }
+        compose.onNodeWithText("Night drive Radio").assertIsDisplayed()
+        compose.onNodeWithText("Play radio").performScrollTo().performClick()
+        awaitPlayback { model.playback.value.current?.id == match.id }
+        assertEquals(seed.id, model.playback.value.origin?.radioSeed?.id)
+    }
+
+    @Test fun playerHeadingReturnsToTheSavedPlaylistAfterBrowsingElsewhere() {
+        val app = RuntimeEnvironment.getApplication() as MeloApplication
+        val audio = localAudioFixture()
+        val songs = listOf(Track("origin-song", "Source song", "Test artist", url = audio, local = true),
+            Track("origin-other", "Another song from the source", "Test artist", url = audio, local = true))
+        kotlinx.coroutines.runBlocking { app.library.awaitLoaded(); app.library.createPlaylistWithTracks("The source playlist", songs) }
+        val id = app.library.state.value.playlists.first { it.name == "The source playlist" }.id
+        val model = androidx.lifecycle.ViewModelProvider(compose.activity)[MeloViewModel::class.java]
+        awaitPlayback { model.playback.value.connected }
+        compose.runOnUiThread { model.openSavedPlaylist(id); model.playFrom(songs.first(), songs, "The source playlist", model.collection.value!!.origin) }
+        awaitPlayback { model.playback.value.origin?.playlistId == id }
+        compose.runOnUiThread { model.togglePlay() }
+        awaitPlayback { !model.playback.value.playRequested }
+        val playing = model.playback.value.current!!
+        tab("Search").performClick()
+        compose.onNodeWithText(playing.title).performTouchInput { click() }
+        compose.onNode(hasText("The source playlist") and hasClickAction()).assertHeightIsAtLeast(MeloSpace.touch).performClick()
+        compose.onNodeWithContentDescription("Close player").assertDoesNotExist()
+        compose.onAllNodesWithText("The source playlist").onLast().assertIsDisplayed()
+        compose.onNodeWithText("Another song from the source").assertIsDisplayed()
+        org.junit.Assert.assertEquals("Opening the collection preserves the current song", playing.id, model.playback.value.current?.id)
+        screenshot("android-081-playlist-origin")
+    }
+
+    @Test fun playerHeadingReturnsToTheAlbumInsteadOfTheLastCollectionBrowsed() {
+        val model = androidx.lifecycle.ViewModelProvider(compose.activity)[app.melo.ui.MeloViewModel::class.java]
+        awaitPlayback { model.playback.value.connected }
+        val cover = Track("source-album", "The source album", "Test artist", url = "https://example.test/album", kind = app.melo.data.ItemKind.ALBUM)
+        val origin = app.melo.data.PlaybackOrigin(cover.title, collection = cover)
+        val audio = localAudioFixture()
+        val songs = listOf(Track("album-song", "Album source song", "Test artist", url = audio, local = true),
+            Track("album-next", "Album's second song", "Test artist", url = audio, local = true))
+        compose.runOnUiThread {
+            model.restoreCollectionPage(app.melo.ui.CollectionState(cover.title, songs, origin = origin))
+            model.playFrom(songs.first(), songs, cover.title, origin)
+            model.restoreCollectionPage(app.melo.ui.CollectionState("A different album", emptyList()))
+        }
+        awaitPlayback { model.playback.value.origin == origin }
+        compose.runOnUiThread { model.togglePlay() }
+        awaitPlayback { !model.playback.value.playRequested }
+        val playing = model.playback.value.current!!
+        tab("Library").performClick()
+        compose.onNodeWithText(playing.title).performTouchInput { click() }
+        compose.onNode(hasText(cover.title) and hasClickAction()).performClick()
+        compose.onAllNodesWithText(cover.title).onLast().assertIsDisplayed()
+        assertEquals("Opening an album keeps its current song", playing.id, model.playback.value.current?.id)
+        val other = songs.first { it.id != playing.id }
+        compose.onNode(hasText(other.title) and hasClickAction()).performScrollTo().performClick()
+        awaitPlayback { model.playback.value.current?.id == other.id }
+        org.junit.Assert.assertEquals(origin, model.playback.value.origin)
+        screenshot("android-081-album-origin")
+    }
 
     @Test fun dailyMixOpensFromHomeAndCanBeSavedAsAPlaylist() {
         val app = RuntimeEnvironment.getApplication() as MeloApplication
@@ -184,6 +285,25 @@ class MeloUiTest {
     )
 
     private fun awaitControls(condition: () -> Boolean) = compose.waitUntil(5_000, condition)
+
+    /** Valid local PCM keeps source-navigation tests independent of the network and error-skipping path. */
+    private fun localAudioFixture(): String {
+        val samples = ByteArray(8_000 * 2 * 60)
+        val header = java.nio.ByteBuffer.allocate(44).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            .put("RIFF".toByteArray()).putInt(36 + samples.size).put("WAVEfmt ".toByteArray()).putInt(16)
+            .putShort(1).putShort(1).putInt(8_000).putInt(16_000).putShort(2).putShort(16)
+            .put("data".toByteArray()).putInt(samples.size).array()
+        val file = File(compose.activity.cacheDir, "source-navigation.wav")
+        file.outputStream().use { it.write(header); it.write(samples) }
+        return file.toURI().toString()
+    }
+
+    private fun awaitPlayback(condition: () -> Boolean) = compose.waitUntil(5_000) {
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        compose.mainClock.advanceTimeByFrame()
+        condition()
+    }
 
     private fun filterChoice(label: String) = compose.onNode(
         hasText(label) and hasAnyAncestor(hasTestTag("search-filter-panel")) and isSelectable()

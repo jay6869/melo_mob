@@ -97,10 +97,11 @@ internal fun Modifier.playerDrag(opening: Boolean): Modifier {
 @Composable
 internal fun MeloPlayerHost(model: MeloViewModel, state: PlaybackState, liked: Boolean, nav: MeloNavigator,
     onQueue: () -> Unit, onSleep: () -> Unit, onPlaylist: () -> Unit, onLyrics: () -> Unit, onAudio: () -> Unit, onImportLyrics: () -> Unit,
+    onOpenOrigin: () -> Unit,
     content: @Composable () -> Unit) {
     MeloMorphScene(nav, state.current != null, player = {
         PlayerSurface(model, state, liked, nav::closePlayer, onQueue, onSleep, onPlaylist, onLyrics, onAudio, onImportLyrics,
-            lyricsMode = nav.current == MeloDestination.LYRICS, onSleeve = { if (nav.current == MeloDestination.LYRICS) nav.pop() })
+            lyricsMode = nav.current == MeloDestination.LYRICS, onSleeve = { if (nav.current == MeloDestination.LYRICS) nav.pop() }, onOpenOrigin = onOpenOrigin)
     }, content = content)
 }
 

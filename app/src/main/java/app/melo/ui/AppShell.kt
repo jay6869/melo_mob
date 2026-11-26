@@ -32,6 +32,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 @Composable
 fun MeloApp(model: MeloViewModel) {
@@ -50,7 +51,6 @@ fun MeloApp(model: MeloViewModel) {
     val moodStart by model.moodStart.collectAsStateWithLifecycle()
     val network by model.network.collectAsStateWithLifecycle()
     var librarySection by rememberSaveable { mutableIntStateOf(0) }
-    var selectedPlaylist by rememberSaveable { mutableStateOf<Long?>(null) }
     var pickedTrack by remember { mutableStateOf<Track?>(null) }
     var collectionCover by remember { mutableStateOf<Track?>(null) }
     var artistRequest by remember { mutableStateOf("") }
@@ -58,8 +58,21 @@ fun MeloApp(model: MeloViewModel) {
     val artistPages = remember { mutableStateMapOf<String, ArtistState>() }
     val artistSources = remember { mutableStateMapOf<String, Track>() }
     val collectionPages = remember { mutableStateMapOf<String, Pair<CollectionState, Track?>>() }
-    LaunchedEffect(artist) { artist?.let { artistPages[artistRequest] = it } }
-    LaunchedEffect(collection) { collection?.let { collectionPages[collectionRequest] = it to collectionCover } }
+    val savedPages = remember { mutableSetOf<String>() }
+    LaunchedEffect(artist) { if (nav.entries.any { it.origin == artistRequest }) artist?.let { artistPages[artistRequest] = it } }
+    LaunchedEffect(collection) { if (nav.entries.any { it.origin == collectionRequest }) collection?.let { collectionPages[collectionRequest] = it to collectionCover } }
+    LaunchedEffect(nav.entries.toList()) {
+        // Retain outgoing content through the transition, then release pages no longer reachable by Back.
+        delay(MeloDuration.large.toLong())
+        val routes = nav.entries.toList()
+        val origins = routes.map { it.origin }.toSet()
+        artistPages.keys.toList().filterNot(origins::contains).forEach { artistPages.remove(it); artistSources.remove(it) }
+        collectionPages.keys.toList().filterNot(origins::contains).forEach(collectionPages::remove)
+        val keys = routes.map { "${it.destination}:${it.origin}" }.toSet()
+        savedPages.filter { it !in keys && !it.startsWith("LISTEN:") && !it.startsWith("SEARCH:") && !it.startsWith("LIBRARY:") }.toList().forEach { pageState.removeState(it); savedPages.remove(it) }
+        if (routes.none { it.destination == MeloDestination.ARTIST }) model.closeArtist()
+        if (routes.none { it.destination == MeloDestination.COLLECTION }) { model.closeCollection(); collectionCover = null }
+    }
     LaunchedEffect(nav.pageRoute) {
         val route = nav.pageRoute
         if (route.destination == MeloDestination.ARTIST && artistRequest != route.origin) artistPages[route.origin]?.let { saved ->
@@ -98,8 +111,16 @@ fun MeloApp(model: MeloViewModel) {
     }
     fun savedPlaylist(id: Long) {
         collection?.let { collectionPages[collectionRequest] = it to collectionCover }
-        selectedPlaylist = id; collectionCover = null; collectionRequest = "playlist:$id"
+        collectionCover = null; collectionRequest = "playlist:$id"
         model.openSavedPlaylist(id); nav.push(MeloDestination.COLLECTION, collectionRequest)
+    }
+    val openPlayingCollection: () -> Unit = {
+        model.openPlayingCollection()?.let { origin ->
+            collection?.let { collectionPages[collectionRequest] = it to collectionCover }
+            collectionRequest = origin.key; collectionCover = origin.collection ?: origin.radioSeed
+            model.collection.value?.let { collectionPages[origin.key] = it to collectionCover }
+            nav.closePlayer(); nav.push(MeloDestination.COLLECTION, origin.key)
+        }
     }
     val play: (Track, List<Track>) -> Unit = { track, list -> when (track.kind) {
         ItemKind.ARTIST -> artistPage(track)
@@ -111,8 +132,12 @@ fun MeloApp(model: MeloViewModel) {
             MeloDestination.DOWNLOADS -> "Downloads"
             MeloDestination.INSIGHTS -> "Listening insights"
             MeloDestination.LISTEN -> discovery.mixes.firstOrNull { it.tracks == list }?.title ?: if (list == library.history) "Jump back in" else "Your discoveries"
-            MeloDestination.LIBRARY -> selectedPlaylist?.let { id -> library.playlists.firstOrNull { it.id == id }?.name } ?: "Your library"
+            MeloDestination.LIBRARY -> "Your library"
             else -> "Your discoveries"
+        }, origin = when (nav.page) {
+            MeloDestination.COLLECTION -> (collectionPages[nav.pageRoute.origin]?.first ?: collection)?.origin
+            MeloDestination.LISTEN -> discovery.mixes.firstOrNull { it.tracks == list }?.let { PlaybackOrigin(it.title, mix = it.kind) }
+            else -> null
         })
     } }
     val addToPlaylist: (Track) -> Unit = { pickedTrack = it; nav.push(MeloDestination.PLAYLISTS) }
@@ -122,7 +147,15 @@ fun MeloApp(model: MeloViewModel) {
     }, { track -> when (downloads.firstOrNull { it.key == SongIdentity.videoKey(track.id) }?.status) {
         DownloadStatus.COMPLETE -> "Downloaded · Manage"; DownloadStatus.FAILED -> "Retry download"
         DownloadStatus.QUEUED, DownloadStatus.DOWNLOADING, DownloadStatus.PAUSED -> "Downloading · View progress"; else -> "Download"
-    } })
+    } }, radio = { seed ->
+        collection?.let { collectionPages[collectionRequest] = it to collectionCover }
+        nav.closePlayer()
+        collectionRequest = "radio:${seed.id}"
+        collectionCover = seed
+        model.openRadio(seed)
+        model.collection.value?.let { collectionPages[collectionRequest] = it to seed }
+        nav.push(MeloDestination.COLLECTION, collectionRequest)
+    })
     val onBack = { nav.pop() }
     val motion = LocalMeloMotion.current
     val preview = remember { Animatable(0f) }
@@ -134,14 +167,14 @@ fun MeloApp(model: MeloViewModel) {
     val renderPage: @Composable (MeloRoute) -> Unit = { route -> when (route.destination) {
         MeloDestination.PLAYER, MeloDestination.LYRICS -> if (playback.current != null) PlayerSurface(model, playback, playback.current?.id in liked, onBack,
             { nav.push(MeloDestination.QUEUE) }, { nav.push(MeloDestination.TIMER) }, { playback.current?.let(addToPlaylist) },
-            { nav.push(MeloDestination.LYRICS) }, { nav.push(MeloDestination.AUDIO) }, importLyrics, lyricsMode = route.destination == MeloDestination.LYRICS)
+            { nav.push(MeloDestination.LYRICS) }, { nav.push(MeloDestination.AUDIO) }, importLyrics, lyricsMode = route.destination == MeloDestination.LYRICS, onOpenOrigin = openPlayingCollection)
         MeloDestination.ARTIST -> (artistPages[route.origin] ?: artist)?.let { state -> ArtistScreen(state, library, downloads, playback.current?.id, onBack, play, model::like,
             { model.enqueue(it, true) }, { model.enqueue(it) }, addToPlaylist, model::moreArtist, model::retryArtist) }
         MeloDestination.COLLECTION -> (collectionPages[route.origin]?.first ?: collection)?.let { original ->
             val state = original.playlistId?.let { id -> library.playlists.firstOrNull { it.id == id }?.let { original.copy(tracks = it.tracks) } } ?: original
             CollectionPage(state, collectionPages[route.origin]?.second ?: collectionCover, liked, playback.current?.id, available, onBack, play, model::like,
             { model.enqueue(it, true) }, { model.enqueue(it) }, addToPlaylist, model::moreCollection, model::saveMix,
-                onRetry = { if (state.mix != null) model.openMix(state.mix) else if (state.playlistId != null) model.openSavedPlaylist(state.playlistId) else (collectionPages[route.origin]?.second ?: collectionCover)?.let(model::openCollection) }, onFind = { nav.select(1) },
+                onRetry = { if (state.origin?.radioSeed != null) model.openRadio(state.origin.radioSeed) else if (state.mix != null) model.openMix(state.mix) else if (state.playlistId != null) model.openSavedPlaylist(state.playlistId) else (collectionPages[route.origin]?.second ?: collectionCover)?.let(model::openCollection) }, onFind = { nav.select(1) },
                 onRemove = state.playlistId?.let { id -> { track -> model.removeFromPlaylist(id, track) } }, onDelete = state.playlistId?.let { id -> { model.deletePlaylist(id); nav.pop() } }) }
         MeloDestination.DOWNLOADS -> DownloadsScreen(downloads, liked, playback.current?.id, onBack, play, model::like, { model.enqueue(it, true) }, { model.enqueue(it) }, addToPlaylist,
             model::download, model::removeDownload, { entry -> exportKey = entry.key; exporter.launch("${entry.track.title.replace('/', '_').take(100)}.${java.io.File(entry.path).extension}") })
@@ -160,7 +193,7 @@ fun MeloApp(model: MeloViewModel) {
     } }
     CompositionLocalProvider(LocalSongActions provides songActions, LocalTrackAvailability provides available, LocalIsPlaying provides playback.playing) {
         MeloPlayerHost(model, playback, playback.current?.id in liked, nav, { nav.push(MeloDestination.QUEUE) }, { nav.push(MeloDestination.TIMER) },
-            { playback.current?.let(addToPlaylist) }, { nav.push(MeloDestination.LYRICS) }, { nav.push(MeloDestination.AUDIO) }, importLyrics) {
+            { playback.current?.let(addToPlaylist) }, { nav.push(MeloDestination.LYRICS) }, { nav.push(MeloDestination.AUDIO) }, importLyrics, openPlayingCollection) {
             BoxWithConstraints(Modifier.fillMaxSize().background(MeloColors.background)) {
                 val wide = maxWidth >= MeloSpace.tablet
                 Row(Modifier.widthIn(max = MeloSpace.contentMax).fillMaxSize().align(Alignment.TopCenter)) {
@@ -182,6 +215,7 @@ fun MeloApp(model: MeloViewModel) {
                                     else (slideInHorizontally(tween(ms)) { it } + fadeIn(tween(ms))) togetherWith
                                         (slideOutHorizontally(tween(ms)) { -it / 4 } + fadeOut(tween(ms)))
                                 }, label = "route") { target ->
+                                    DisposableEffect(target) { savedPages += "${target.destination}:${target.origin}"; onDispose {} }
                                     CompositionLocalProvider(LocalAnimatedScene provides this, LocalSharedOrigin provides nav.sharedKey) { pageState.SaveableStateProvider("${target.destination}:${target.origin}") { renderPage(target) } }
                                 }
                             }
@@ -189,7 +223,7 @@ fun MeloApp(model: MeloViewModel) {
                     }
                     if (wide) Box(Modifier.weight(5f).fillMaxHeight().background(MeloColors.card)) {
                         if (playback.current != null) PlayerSurface(model, playback, playback.current?.id in liked, { nav.push(MeloDestination.PLAYER) }, { nav.push(MeloDestination.QUEUE) },
-                            { nav.push(MeloDestination.TIMER) }, { playback.current?.let(addToPlaylist) }, { nav.push(MeloDestination.LYRICS) }, { nav.push(MeloDestination.AUDIO) }, importLyrics, embedded = true)
+                            { nav.push(MeloDestination.TIMER) }, { playback.current?.let(addToPlaylist) }, { nav.push(MeloDestination.LYRICS) }, { nav.push(MeloDestination.AUDIO) }, importLyrics, embedded = true, onOpenOrigin = openPlayingCollection)
                         else Box(Modifier.padding(Gutter)) { EmptyState(Icons.Rounded.Album, "A sleeve for every song", "Play something from your library, or find a new favourite.", "Find music") { nav.select(1) } }
                     }
                 }
@@ -251,7 +285,7 @@ private fun CollectionPage(state: CollectionState, cover: Track?, liked: Set<Str
             HeroTitle(state.title)
             Row(Modifier.padding(vertical = MeloSpace.grid(4)), horizontalArrangement = Arrangement.spacedBy(MeloSpace.grid(3))) {
                 val playable = state.tracks.filter(available::ready)
-                if (playable.isNotEmpty()) InkButton(if (available.online) "Play" else "Play offline", Icons.Rounded.PlayArrow, { onPlay(playable.first(), playable) })
+                if (playable.isNotEmpty()) InkButton(if (state.origin?.radioSeed != null) "Play radio" else if (available.online) "Play" else "Play offline", Icons.Rounded.PlayArrow, { onPlay(playable.first(), playable) })
                 if (state.mix != null) TextButton(onClick = onSave, enabled = state.tracks.isNotEmpty()) { Text("Save mix") }
                 if (onDelete != null) IconButton(onClick = { delete = true }) { Icon(Icons.Rounded.DeleteOutline, "Delete playlist") }
             }

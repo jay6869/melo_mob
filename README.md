@@ -14,6 +14,8 @@ Windows adds a persistent queue, recursive folder import, multi-selection, sorti
 
 Version 0.8 brings the **Liner Notes** interface to Android and Windows. Android keeps 0.7's deeper personal discovery and connection recovery. The download improvements from 0.6 remain in place: two transfer slots, delayed source preparation, fresh-link retries, reduced polling and indexed offline lookup. Existing downloads, settings and library data remain compatible.
 
+Android 0.8.1 makes the album, playlist or personal-mix name at the top of the player a direct link back to that collection. Its identity follows the queue through song changes, reordering, Undo and app restarts. Opening the collection keeps the current song playing. Android also stops its progress ticker while paused, rests decorative animation when hidden, reuses queue metadata between timeline changes, and releases detail pages after they leave the back stack. Audio quality, effects and buffering settings are unchanged. Windows remains at 0.8.0.
+
 ## Liner Notes navigation
 
 - **Listen** starts with a time-of-day headline and a real song to play. A new library offers mood or artist starting points; the first successful choice plays music, and the next choices add to the queue. Personal mixes show their actual basis. Recent music and private weekly listening follow.
@@ -28,6 +30,7 @@ The audit, motion notes and screenshot review are in `design/` and `artifacts/li
 
 ## Android features
 
+- In Android 0.9, open a song’s menu → **Song radio** to browse matching recordings. Tap **Play radio** to start, or choose a particular track. The same action appears under **Up next** in the full player. As autoplay adds more songs, the original song stays the station’s reference. Offline, Melo uses matches it can play from downloads and imported music.
 - Home with mood searches, actual listening history, and related-song discovery after a first listen.
 - Home → Made for you: Daily mix balances familiar music and discoveries using the saved discovery slider; Weekly discoveries chooses unheard recordings and keeps the list recognisable until the next local Monday; Morning/Afternoon/Evening/Late night mix learns from actual listening at those times; On repeat requires positive, meaningful listening. Each mix holds up to 24 real songs, explains its basis, respects negative feedback, and can be saved as a normal playlist. Empty mixes are not filled with invented or unrelated songs.
 - Mixes and recent catalogue/search/album/radio results are saved on the phone. Cached results appear while a refresh runs and remain browsable after a failed connection. Catalogue storage is bounded to 80 snapshots / 8 MB, with a 14-day lifetime. The four personal mix snapshots are stored separately so searches cannot evict them. Saved track lists do not download their audio automatically.

@@ -19,6 +19,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
 import app.melo.data.ThemeMode
 import app.melo.data.Track
+import app.melo.data.PlaybackOrigin
+import app.melo.data.DiscoveryKind
 import app.melo.ui.*
 import org.junit.Assert.*
 import org.junit.Rule
@@ -84,17 +86,22 @@ class LinerNotesDesignTest {
     @Test fun sleevePlayerKeepsTransportAndSessionControlsInEveryTheme() {
         val mode = mutableStateOf(ThemeMode.LIGHT)
         val track = Track("sleeve-specimen", "Soft focus", "Local rendering specimen", durationSeconds = 214, local = true)
-        val state = PlaybackState(current = track, queue = listOf(track, track.copy(id = "next", title = "Next specimen")))
+        val state = PlaybackState(current = track, queue = listOf(track, track.copy(id = "next", title = "Next specimen")),
+            origins = listOf(PlaybackOrigin("Daily mix", mix = DiscoveryKind.DAILY), PlaybackOrigin("Daily mix", mix = DiscoveryKind.DAILY)))
         var next = 0
+        var opened = 0
         compose.setContent { MeloTheme(mode.value) {
             CompositionLocalProvider(LocalMeloMotion provides MeloMotionPolicy(true)) {
                 SleevePanel(state, "Daily mix", false, null, {}, {}, {}, {}, {}, {}, {}, {}, { next++ }, {}, {}, {}, {},
+                    onOpenOrigin = { opened++ },
                     scrubber = { Text("0:00 — 3:34", style = MaterialTheme.typography.labelSmall) }, lyrics = {})
             }
         } }
         ThemeMode.entries.forEach { theme ->
             compose.runOnIdle { mode.value = theme }; compose.waitForIdle(); capture("liner-player-${theme.name.lowercase()}")
+            compose.onNode(hasText("Daily mix") and hasClickAction()).assertHeightIsAtLeast(MeloSpace.touch).performClick()
         }
+        assertEquals(3, opened)
         compose.onNodeWithContentDescription("Next song").performScrollTo().performClick()
         assertEquals(1, next)
         compose.onNodeWithText("Keep this mood").performScrollTo().assertIsDisplayed()

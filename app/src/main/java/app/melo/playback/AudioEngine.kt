@@ -36,12 +36,16 @@ import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask
 import java.util.concurrent.atomic.AtomicLong
 
+/** The provider couldn't supply an audio link. Unlike an interrupted read, repeating the lookup rarely helps. */
+class SourceLookupException(message: String, cause: Throwable?) : IOException(message, cause)
+
 data class ResolvedAudio(val url: String, val expiresAt: Long, val quality: String, val formatKey: String,
     val extension: String = "m4a", val mimeType: String = "audio/mp4")
 
 class AudioEngine(private val context: Context, client: OkHttpClient, private val library: LibraryStore, private val sources: SourceInfoStore) {
     var downloaded: (String) -> Uri? = { null }
     var online: () -> Boolean = { true }
+    var networkId: () -> String = { "" }
     private val streams = ConcurrentHashMap<String, ResolvedAudio>()
     private val inFlight = ConcurrentHashMap<String, FutureTask<ResolvedAudio>>()
     private val hits = AtomicLong()
@@ -83,7 +87,7 @@ class AudioEngine(private val context: Context, client: OkHttpClient, private va
     }
 
     /** [autoFrom] names the song an autoplay pick came from; songs the listener queued leave it null. */
-    fun mediaItem(track: Track, autoFrom: String? = null): MediaItem {
+    fun mediaItem(track: Track, autoFrom: String? = null, origin: app.melo.data.PlaybackOrigin? = null): MediaItem {
         val high = library.preferences.value.highQuality
         val uri = if (track.local) Uri.parse(track.url) else Uri.Builder().scheme("melo").authority("track")
             .appendQueryParameter("url", track.url).appendQueryParameter("quality", if (high) "high" else "balanced").build()
@@ -94,12 +98,13 @@ class AudioEngine(private val context: Context, client: OkHttpClient, private va
                 .setExtras(android.os.Bundle().apply {
                     putString("source", track.url); putBoolean("local", track.local)
                     putLong("durationSeconds", track.durationSeconds)
+                    origin?.let { putString("playbackOrigin", it.toJson().toString()) }
                     if (autoFrom != null) { putBoolean("auto", true); putString("autoFrom", autoFrom) }
                 }).build()).build()
     }
 
     fun resolve(source: String, high: Boolean): ResolvedAudio {
-        val key = cacheKey(source, high)
+        val key = resolutionKey(source, high)
         streams[key]?.takeIf { it.expiresAt > System.currentTimeMillis() + 60_000 }?.let { hits.incrementAndGet(); return it }
         val task = FutureTask {
             misses.incrementAndGet()
@@ -122,12 +127,14 @@ class AudioEngine(private val context: Context, client: OkHttpClient, private va
         val existing = inFlight.putIfAbsent(key, task)
         val active = existing ?: task.also(FutureTask<ResolvedAudio>::run)
         try { return active.get() } catch (error: ExecutionException) {
-            throw IOException(error.cause?.message ?: "Couldn't prepare audio", error.cause)
+            throw SourceLookupException(error.cause?.message ?: "Couldn't prepare audio", error.cause)
         } finally { if (existing == null) inFlight.remove(key, active) }
     }
 
-    fun invalidate(source: String) { streams.remove(cacheKey(source, true)); streams.remove(cacheKey(source, false)); sources.invalidate(source) }
-    fun quality(source: String): String = streams[cacheKey(source, library.preferences.value.highQuality)]?.quality.orEmpty()
+    // Provider URLs may be bound to the old IP after a Wi-Fi/mobile handoff. Cached audio bytes stay portable.
+    private fun resolutionKey(source: String, high: Boolean) = "${cacheKey(source, high)}|${networkId()}"
+    fun invalidate(source: String) { streams.remove(resolutionKey(source, true)); streams.remove(resolutionKey(source, false)); sources.invalidate(source) }
+    fun quality(source: String): String = streams[resolutionKey(source, library.preferences.value.highQuality)]?.quality.orEmpty()
     fun stats(): String = "${hits.get()} URL reuses · ${misses.get()} source lookups"
     fun canPreload(): Boolean {
         val settings = library.preferences.value
@@ -162,6 +169,16 @@ class AudioEngine(private val context: Context, client: OkHttpClient, private va
 /** Added by autoplay rather than by the listener. */
 val MediaItem.isAuto get() = mediaMetadata.extras?.getBoolean("auto") == true
 val MediaItem.autoFrom: String get() = mediaMetadata.extras?.getString("autoFrom").orEmpty()
+
+internal fun MediaItem.withPlaybackOrigin(origin: app.melo.data.PlaybackOrigin): MediaItem {
+    val extras = android.os.Bundle(mediaMetadata.extras ?: android.os.Bundle.EMPTY)
+    extras.putString("playbackOrigin", origin.toJson().toString())
+    return buildUpon().setMediaMetadata(mediaMetadata.buildUpon().setExtras(extras).build()).build()
+}
+
+val MediaItem.playbackOrigin: app.melo.data.PlaybackOrigin? get() = mediaMetadata.extras?.getString("playbackOrigin")?.let {
+    runCatching { app.melo.data.PlaybackOrigin.fromJson(org.json.JSONObject(it)) }.getOrNull()
+}
 
 fun MediaItem.toTrack() = Track(mediaId, mediaMetadata.title?.toString() ?: "Untitled",
     mediaMetadata.artist?.toString() ?: "Unknown artist", mediaMetadata.artworkUri?.toString().orEmpty(),

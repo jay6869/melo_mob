@@ -8,6 +8,8 @@ import android.os.Looper
 import androidx.media3.common.*
 import app.melo.data.*
 import app.melo.playback.AutoQueue
+import app.melo.playback.playbackOrigin
+import app.melo.playback.withPlaybackOrigin
 import app.melo.playback.isAuto
 import app.melo.playback.toTrack
 import com.google.common.util.concurrent.Futures
@@ -27,6 +29,19 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
 class AutoQueueTest {
+    @Test fun stationRefillsFromTheOriginalSongAfterMovingToAnotherArtist() {
+        val seed = song("original", "First artist")
+        val current = song("next", "Next artist")
+        val origin = PlaybackOrigin("Original Radio", radioSeed = seed)
+        val player = QueuePlayer()
+        val auto = AutoQueue(player, scope, radio, { LibraryState() }, { preferences }, ::item)
+        player.setMediaItem(item(current).withPlaybackOrigin(origin))
+        player.prepare(); player.play()
+        auto.onTransition(Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED); idle()
+        assertEquals(seed.title, fetched.first())
+        assertTrue(player.mediaItemCount > 1)
+        assertTrue(player.items().drop(1).all { it.playbackOrigin == origin && it.isAuto })
+    }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var preferences = Preferences()
     private val fetched = mutableListOf<String>()
